@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Screen } from '../components/Shell';
 import { Btn, Chips, Empty, Field, NumInput, Spinner, useConfirm, useToast } from '../components/ui';
 import { LotPicker } from '../components/LotPicker';
+import { Picker } from '../components/Picker';
 import { DesignThumb } from '../components/DesignThumb';
 import { useAppData } from '../data/AppData';
 import { useAuth } from '../auth/AuthProvider';
@@ -216,15 +217,17 @@ export function EntryScreen() {
           </div>
         ) : (
           <Field hint={STAGE_STAFF_OPTIONAL[stage] ? t('common.optional') : undefined}>
-            <select value={staffId} onChange={(e) => setStaffId(e.target.value)}>
-              <option value="">{t('entry.selectStaff')}</option>
-              {staffOptions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({roleLabel(t, s.role)})
-                  {lockedStaff.has(s.id) ? ' \u2022 paid' : ''}
-                </option>
-              ))}
-            </select>
+            <Picker
+              value={staffId}
+              onChange={setStaffId}
+              placeholder={t('entry.selectStaff')}
+              title={t('entry.whoDidIt')}
+              options={staffOptions.map((s) => ({
+                v: s.id,
+                label: s.name,
+                sub: `${roleLabel(t, s.role)}${lockedStaff.has(s.id) ? ` \u00B7 ${t('hisab.paid')}` : ''}`,
+              }))}
+            />
           </Field>
         )}
 

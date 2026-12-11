@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Screen } from '../components/Shell';
 import { AdminOnly, Btn, Empty, Field, Money, Spinner, useToast } from '../components/ui';
+import { Picker } from '../components/Picker';
+import { DesignThumb } from '../components/DesignThumb';
 import { useAppData } from '../data/AppData';
 import { useAuth } from '../auth/AuthProvider';
 import { entriesByRange } from '../data/work';
@@ -8,7 +10,7 @@ import { LIMITS } from '../data/core';
 import { amountForEntry, rateForEntry } from '../domain/earnings';
 import { STAGES, type Stage, type WorkEntry } from '../domain/types';
 import { useT } from '../i18n';
-import { stageLabel } from '../i18n/labels';
+import { roleLabel, stageLabel } from '../i18n/labels';
 import { errKey } from '../lib/errors';
 import { currentYM, fmtDate, monthStart, todayIST } from '../lib/tz';
 import { num } from '../lib/money';
@@ -161,28 +163,62 @@ export function ReportScreen() {
         </div>
 
         <Field label={t('report.staff')}>
-          <select value={staffId} onChange={(e) => setStaffId(e.target.value)}>
-            <option value="">{t('common.all')}</option>
-            {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          <Picker
+            value={staffId}
+            onChange={setStaffId}
+            placeholder={t('common.all')}
+            title={t('report.staff')}
+            options={[
+              { v: '', label: t('common.all') },
+              ...staff.map((s) => ({ v: s.id, label: s.name, sub: roleLabel(t, s.role) })),
+            ]}
+          />
         </Field>
         <Field label={t('report.design')}>
-          <select value={designId} onChange={(e) => setDesignId(e.target.value)}>
-            <option value="">{t('common.all')}</option>
-            {designs.map((d) => <option key={d.id} value={d.id}>{d.code}</option>)}
-          </select>
+          <Picker
+            value={designId}
+            onChange={setDesignId}
+            placeholder={t('common.all')}
+            title={t('report.design')}
+            options={[
+              { v: '', label: t('common.all') },
+              ...designs.map((d) => ({
+                v: d.id,
+                label: d.code,
+                sub: d.name || undefined,
+                icon: <DesignThumb design={d} />,
+              })),
+            ]}
+          />
         </Field>
         <Field label={t('report.lot')}>
-          <select value={lotId} onChange={(e) => setLotId(e.target.value)}>
-            <option value="">{t('common.all')}</option>
-            {lots.map((l) => <option key={l.id} value={l.id}>{l.lotNo} ({l.designCode})</option>)}
-          </select>
+          <Picker
+            value={lotId}
+            onChange={setLotId}
+            placeholder={t('common.all')}
+            title={t('report.lot')}
+            options={[
+              { v: '', label: t('common.all') },
+              ...lots.map((l) => ({
+                v: l.id,
+                label: `${t('lot.no')} ${l.lotNo}`,
+                sub: l.designCode,
+                icon: <DesignThumb design={designById[l.designId]} />,
+              })),
+            ]}
+          />
         </Field>
         <Field label={t('report.stage')}>
-          <select value={stage} onChange={(e) => setStage(e.target.value as Stage | '')}>
-            <option value="">{t('common.all')}</option>
-            {STAGES.map((s) => <option key={s} value={s}>{stageLabel(t, s)}</option>)}
-          </select>
+          <Picker
+            value={stage}
+            onChange={(v) => setStage(v as Stage | '')}
+            placeholder={t('common.all')}
+            title={t('report.stage')}
+            options={[
+              { v: '', label: t('common.all') },
+              ...STAGES.map((s) => ({ v: s, label: stageLabel(t, s) })),
+            ]}
+          />
         </Field>
       </div>
 

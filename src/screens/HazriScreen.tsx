@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Screen } from '../components/Shell';
 import { Badge, Btn, Chips, Empty, Field, Spinner, useConfirm, useToast } from '../components/ui';
+import { Picker } from '../components/Picker';
 import { useAppData } from '../data/AppData';
 import { useAuth } from '../auth/AuthProvider';
 import { attendanceByMonth, deleteLeave, listLocks, setLeave } from '../data/work';
@@ -86,12 +87,15 @@ export function HazriScreen() {
             <input type="date" value={date} max={todayIST()} onChange={(e) => setDate(e.target.value)} />
           </Field>
           <Field label={t('common.person')}>
-            <select value={staffId} onChange={(e) => setStaffId(e.target.value)}>
-              <option value="">{t('entry.selectStaff')}</option>
-              {salariedStaff.map((s) => (
-                <option key={s.id} value={s.id}>{s.name} ({roleLabel(t, s.role)})</option>
-              ))}
-            </select>
+            <Picker
+              value={staffId}
+              onChange={setStaffId}
+              placeholder={t('entry.selectStaff')}
+              title={t('common.person')}
+              options={salariedStaff.map((s) => ({
+                v: s.id, label: s.name, sub: roleLabel(t, s.role),
+              }))}
+            />
           </Field>
           <Chips
             value={kind}

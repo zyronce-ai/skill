@@ -96,7 +96,8 @@ function DesignForm({
   onSaved: () => Promise<void>;
 }) {
   const t = useT();
-  const fileRef = useRef<HTMLInputElement>(null);
+  const camRef = useRef<HTMLInputElement>(null);
+  const galRef = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState(design?.code ?? '');
   const [name, setName] = useState(design?.name ?? '');
   const [cat, setCat] = useState<Category>(design?.category ?? 'kurta');
@@ -187,6 +188,7 @@ function DesignForm({
         <Chips value={cat} onChange={setCat} options={CATEGORIES.map((c) => ({ v: c, label: catLabel(t, c) }))} />
 
         <h3 className="mt">{t('design.photo')}</h3>
+        <div className="hint" style={{ marginBottom: 6 }}>{t('design.photoHelp')}</div>
         <div className="row">
           {shownPhoto ? (
             <img className="thumb lg" src={shownPhoto} alt={code} />
@@ -194,8 +196,22 @@ function DesignForm({
             <div className="thumb lg code" style={{ background: '#9aa3ad' }}>{code || '?'}</div>
           )}
           <div className="grow">
+            {/* Camera wala input: `capture` se seedha camera khulta hai */}
             <input
-              ref={fileRef}
+              ref={camRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void pick(f);
+                e.target.value = '';
+              }}
+            />
+            {/* Gallery wala input: `capture` nahi, isliye gallery khulti hai */}
+            <input
+              ref={galRef}
               type="file"
               accept="image/*"
               style={{ display: 'none' }}
@@ -205,13 +221,18 @@ function DesignForm({
                 e.target.value = '';
               }}
             />
-            <button className="btn sm ghost" onClick={() => fileRef.current?.click()}>
-              {shownPhoto ? t('design.changePhoto') : t('design.addPhoto')}
-            </button>
+            <div className="photobtns">
+              <button className="btn sm ghost" onClick={() => camRef.current?.click()}>
+                {'\u{1F4F7}'} {t('design.camera')}
+              </button>
+              <button className="btn sm ghost" onClick={() => galRef.current?.click()}>
+                {'\u{1F5BC}'} {t('design.gallery')}
+              </button>
+            </div>
             {shownPhoto ? (
               <button
                 className="btn sm danger ghost"
-                style={{ marginTop: 6 }}
+                style={{ marginTop: 6, width: '100%' }}
                 onClick={() => {
                   setPhoto(null);
                   setRemovePhoto(true);

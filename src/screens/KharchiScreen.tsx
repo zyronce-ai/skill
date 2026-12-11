@@ -9,6 +9,7 @@ import {
 import { listLocks } from '../data/work';
 import { advanceBalanceFor, isAdvanceCut, totalAdvanceCut } from '../domain/hisab';
 import type { Advance, Kharchi, PaymentSnapshot } from '../domain/types';
+import { Picker } from '../components/Picker';
 import { useT } from '../i18n';
 import { roleLabel } from '../i18n/labels';
 import { errKey } from '../lib/errors';
@@ -248,12 +249,15 @@ function AdvanceTab() {
     <>
       <div className="card">
         <Field label={t('common.person')}>
-          <select value={staffId} onChange={(e) => setStaffId(e.target.value)}>
-            <option value="">{t('entry.selectStaff')}</option>
-            {activeStaff.map((s) => (
-              <option key={s.id} value={s.id}>{s.name} ({roleLabel(t, s.role)})</option>
-            ))}
-          </select>
+          <Picker
+            value={staffId}
+            onChange={setStaffId}
+            placeholder={t('entry.selectStaff')}
+            title={t('common.person')}
+            options={activeStaff.map((s) => ({
+              v: s.id, label: s.name, sub: roleLabel(t, s.role),
+            }))}
+          />
         </Field>
         {staffId && all ? (
           <div className="row between mb">

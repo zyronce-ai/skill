@@ -260,3 +260,30 @@ h3 { font-size: .95rem; margin: 12px 0 6px; color: var(--ink-soft); text-transfo
 }
 .menu a:last-child, .menu button:last-child { border-bottom: 0; }
 .menu .ico { font-size: 1.2rem; width: 26px; text-align: center; }
+
+/* ---------- app ke andar wala dropdown (Picker) ---------- */
+.pickbtn {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: var(--tap); padding: 10px 12px;
+  border: 2px solid var(--line); border-radius: 10px; background: #fff;
+  font-weight: 600; color: var(--ink);
+}
+.pickbtn:disabled { opacity: .55; }
+.pickico { display: flex; flex: none; }
+
+.picklist { max-height: 55vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+.pickrow {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 54px; padding: 10px 12px;
+  border: 0; border-bottom: 1px solid var(--line);
+  background: #fff; font-size: 1rem; font-weight: 600; color: var(--ink);
+}
+.pickrow:last-child { border-bottom: 0; }
+.pickrow.on { background: var(--teal-light); color: var(--teal-dark); }
+.pickrow:disabled { opacity: .5; }
+.pickrow .tick { color: var(--teal); font-weight: 800; }
+
+/* ---------- photo chunne ke do button ---------- */
+.photobtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.photobtns .btn { flex: 1; min-width: 120px; }
