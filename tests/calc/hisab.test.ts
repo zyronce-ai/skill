@@ -3,7 +3,10 @@ import {
   buildHisab, advanceBalanceFor, carryInFor, isAdvanceCut, totalAdvanceCut,
 } from '../../src/domain/hisab';
 import type { RateBook } from '../../src/domain/earnings';
-import type { Advance, Attendance, PaymentSnapshot, Staff, WorkEntry } from '../../src/domain/types';
+import {
+  STAGE_ROLES, STAGE_STAFF_OPTIONAL,
+  type Advance, type Attendance, type PaymentSnapshot, type Staff, type WorkEntry,
+} from '../../src/domain/types';
 
 const YM = '2026-11';
 
@@ -288,5 +291,57 @@ describe('Paid mahine mein kata hua advance delete nahi ho sakta', () => {
     ];
     expect(totalAdvanceCut('s1', payments)).toBe(700);
     expect(totalAdvanceCut('s2', payments)).toBe(900);
+  });
+});
+
+describe('Office jama: naam record hota hai, par paisa NAHI banta', () => {
+  it('office jama par koi bhi role chun sakte hain', () => {
+    expect(STAGE_ROLES.jama).toEqual(
+      expect.arrayContaining(['karigar', 'dhaga', 'press', 'master', 'helper']),
+    );
+  });
+
+  it('aadmi likhna zaruri nahi hai (marzi se)', () => {
+    expect(STAGE_STAFF_OPTIONAL.jama).toBe(true);
+  });
+
+  it('karigar ne office jama kiya to uski kamai 0 hi rehti hai', () => {
+    const card = buildHisab({
+      staff: staff('karigar'), ym: YM,
+      entries: [entry({ stage: 'jama', pieces: 50, staffRole: 'karigar' })],
+      rates: book, monthlySalary: 0, attendance: [],
+      kharchiTotal: 0, advanceBalanceBefore: 0, carryInDeduction: 0,
+    });
+    expect(card.pieceEarnings).toBe(0);
+    expect(card.payable).toBe(0);
+    // par piece ka record dikhta hai
+    expect(card.stagePieces.jama).toBe(50);
+  });
+
+  it('silai ki kamai par office jama ka koi asar nahi', () => {
+    const card = buildHisab({
+      staff: staff('karigar'), ym: YM,
+      entries: [
+        ...karigarEntries, // 4900
+        entry({ stage: 'jama', pieces: 160, staffRole: 'karigar' }),
+      ],
+      rates: book, monthlySalary: 0, attendance: [],
+      kharchiTotal: 0, advanceBalanceBefore: 0, carryInDeduction: 0,
+    });
+    expect(card.pieceEarnings).toBe(4900);
+    expect(card.stagePieces.jama).toBe(160);
+  });
+
+  it('press man ne jama kiya to sirf press ka paisa banta hai', () => {
+    const card = buildHisab({
+      staff: staff('press'), ym: YM,
+      entries: [
+        entry({ stage: 'press', pieces: 60, staffRole: 'press' }),
+        entry({ stage: 'jama', pieces: 60, staffRole: 'press' }),
+      ],
+      rates: book, monthlySalary: 0, attendance: [],
+      kharchiTotal: 0, advanceBalanceBefore: 0, carryInDeduction: 0,
+    });
+    expect(card.pieceEarnings).toBe(300); // 60 x 5, jama ka kuch nahi
   });
 });

@@ -181,6 +181,8 @@ export const en = {
   'entry.stage': 'Stage',
   'entry.lot': 'Lot',
   'entry.whoDidIt': 'Who did it',
+  'entry.whoTook': 'Who took it to the office',
+  'entry.whoTookHint': 'Name of the person who delivered it (for record only, no payment)',
   'entry.nobody': 'Nobody (office)',
   'entry.notNeeded': 'Not needed',
   'entry.selectLot': 'Select lot',

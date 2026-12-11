@@ -15,13 +15,21 @@ export type Stage = 'cutting' | 'silai' | 'dhaga' | 'press' | 'jama';
 
 export const STAGES: Stage[] = ['cutting', 'silai', 'dhaga', 'press', 'jama'];
 
-/** Kis stage par kaun kaam karta hai. jama = koi nahi. */
+/**
+ * Kis stage par kaun kaam karta hai.
+ *
+ * Office jama par KOI BHI aadmi maal office le ja sakta hai (karigar,
+ * press man, helper, master -- koi bhi), isliye wahan saare role chalte
+ * hain. Uska naam sirf RECORD ke liye hai: "kaun le ke gaya".
+ * Office jama ka koi piece-rate NAHI hai (dekho earnings.ts), isliye
+ * naam likhne se kisi ko paisa nahi banta.
+ */
 export const STAGE_ROLES: Record<Stage, StaffRole[]> = {
   cutting: ['master', 'helper'],
   silai: ['karigar'],
   dhaga: ['dhaga'],
   press: ['press'],
-  jama: [],
+  jama: ['karigar', 'dhaga', 'press', 'master', 'helper'],
 };
 
 /** Jis stage par aadmi likhna optional hai. */

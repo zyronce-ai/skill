@@ -182,6 +182,8 @@ export const hi: Dict = {
   'entry.stage': 'Kaam',
   'entry.lot': 'Lot',
   'entry.whoDidIt': 'Kisne kiya',
+  'entry.whoTook': 'Kaun le ke gaya',
+  'entry.whoTookHint': 'Jisne office jama kiya uska naam (sirf record ke liye, paisa nahi banta)',
   'entry.nobody': 'Koi nahi (office)',
   'entry.notNeeded': 'Zarurat nahi',
   'entry.selectLot': 'Lot chuno',

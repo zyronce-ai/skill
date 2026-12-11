@@ -196,7 +196,7 @@ export function EntryScreen() {
 
         {statusLine ? <div className="banner info mt">{statusLine}</div> : null}
 
-        <h3>{t('entry.whoDidIt')}</h3>
+        <h3>{stage === 'jama' ? t('entry.whoTook') : t('entry.whoDidIt')}</h3>
         {STAGE_ROLES[stage].length === 0 ? (
           <div className="muted">{t('entry.nobody')}</div>
         ) : staffOptions.length === 0 ? (
@@ -216,12 +216,20 @@ export function EntryScreen() {
             </div>
           </div>
         ) : (
-          <Field hint={STAGE_STAFF_OPTIONAL[stage] ? t('common.optional') : undefined}>
+          <Field
+            hint={
+              stage === 'jama'
+                ? t('entry.whoTookHint')
+                : STAGE_STAFF_OPTIONAL[stage]
+                  ? t('common.optional')
+                  : undefined
+            }
+          >
             <Picker
               value={staffId}
               onChange={setStaffId}
               placeholder={t('entry.selectStaff')}
-              title={t('entry.whoDidIt')}
+              title={stage === 'jama' ? t('entry.whoTook') : t('entry.whoDidIt')}
               options={staffOptions.map((s) => ({
                 v: s.id,
                 label: s.name,
