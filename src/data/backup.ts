@@ -1,5 +1,7 @@
 import {
-  collection, doc, getDocs, limit, query, writeBatch, type Firestore,
+  collection, doc, documentId, getDocs, limit, orderBy, query, startAfter,
+  writeBatch, type Firestore, type QueryConstraint, type QueryDocumentSnapshot,
+  type QuerySnapshot,
 } from 'firebase/firestore';
 import { db } from '../firebase/app';
 import { APP_VERSION } from '../firebase/config';
@@ -23,6 +25,36 @@ export interface BackupFile {
 }
 
 /**
+ * Ek page mein kitne record. Firestore ek query mein 10,000 se zyada
+ * nahi deta, isliye chhote page (2,000) mein padhte hain aur jodte jate hain.
+ * Isse backup ki koi hadd nahi rehti -- 50,000 entry ho to bhi aa jayengi.
+ */
+export const PAGE = 2000;
+
+/** Ek collection ka saara data, page-by-page */
+export async function readWholeCollection(
+  fs: Firestore,
+  name: string,
+  pageSize: number = PAGE,
+): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  let cursor: QueryDocumentSnapshot | null = null;
+
+  for (;;) {
+    const parts: QueryConstraint[] = cursor
+      ? [orderBy(documentId()), startAfter(cursor), limit(pageSize)]
+      : [orderBy(documentId()), limit(pageSize)];
+    const snap: QuerySnapshot = await getDocs(query(collection(fs, name), ...parts));
+
+    for (const d of snap.docs) out.push({ __id: d.id, ...d.data() });
+
+    if (snap.size < pageSize) break; // aakhri page aa gaya
+    cursor = snap.docs[snap.size - 1];
+  }
+  return out;
+}
+
+/**
  * Saara data ek JSON mein (admin only -- rules se hi protected).
  *
  * `fs` dene ka option isliye hai ki test mein emulator ka Firestore
@@ -33,9 +65,9 @@ export async function exportAll(fs: Firestore = db()): Promise<BackupFile> {
   const counts: Record<string, number> = {};
 
   for (const name of BACKUP_COLLECTIONS) {
-    const snap = await getDocs(query(collection(fs, name), limit(20000)));
-    data[name] = snap.docs.map((d) => ({ __id: d.id, ...d.data() }));
-    counts[name] = snap.docs.length;
+    const rows = await readWholeCollection(fs, name);
+    data[name] = rows;
+    counts[name] = rows.length;
   }
 
   return {
@@ -74,12 +106,16 @@ export async function restoreAll(
   const total = Object.values(file.data).reduce((s, arr) => s + arr.length, 0);
   let done = 0;
 
-  // 1) purane locks hatao
-  const oldLocks = await getDocs(query(collection(fs, C.locks), limit(5000)));
-  for (let i = 0; i < oldLocks.docs.length; i += 400) {
-    const batch = writeBatch(fs);
-    for (const d of oldLocks.docs.slice(i, i + 400)) batch.delete(d.ref);
-    await batch.commit();
+  // 1) purane locks hatao (page-by-page, taki limit na phate)
+  for (;;) {
+    const snap = await getDocs(query(collection(fs, C.locks), limit(PAGE)));
+    if (snap.empty) break;
+    for (let i = 0; i < snap.docs.length; i += 400) {
+      const batch = writeBatch(fs);
+      for (const d of snap.docs.slice(i, i + 400)) batch.delete(d.ref);
+      await batch.commit();
+    }
+    if (snap.size < PAGE) break;
   }
 
   // 2) locks ke alawa sab likho, locks SABSE AAKHIR mein

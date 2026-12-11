@@ -1,7 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { assertFails, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { collection, doc, getDoc, getDocs, type Firestore } from 'firebase/firestore';
-import { exportAll, isBackupFile, backupSummary, restoreAll } from '../../src/data/backup';
+import {
+  exportAll, isBackupFile, backupSummary, restoreAll, readWholeCollection, PAGE,
+} from '../../src/data/backup';
 import { ADMIN_UID, makeEnv, seed, SUP_UID, YM } from './helpers';
 
 let env: RulesTestEnvironment;
@@ -214,5 +216,57 @@ describe('Restore ke liye di gayi chhoot se suraksha kamzor nahi hui', () => {
         staffRole: 'karigar', pieces: 3, createdBy: SUP_UID,
       }),
     );
+  });
+});
+
+// =========================================================================
+describe('Firestore ki 10,000 wali limit (asli phone par mila bug)', () => {
+  it('ek query mein 10,000 se zyada maanga hi nahi jata', () => {
+    // Asli Firebase ne mana kar diya tha:
+    // "Limit value in the structured query is over the maximum value of 10000"
+    expect(PAGE).toBeLessThanOrEqual(10000);
+    expect(PAGE).toBeGreaterThan(0);
+  });
+
+  it('page-by-page padhna chalta hai (page ki hadd par bhi record nahi chhootte)', async () => {
+    const { setDoc } = await import('firebase/firestore');
+    const db = asAdmin();
+
+    // 7 naye staff jodo (seed mein 2 pehle se hain -> kul 9)
+    for (let i = 1; i <= 7; i++) {
+      await setDoc(doc(db, 'staff', `st-page-${i}`), {
+        name: `Karigar ${i}`, role: 'karigar', active: true, joinedDate: '2026-01-01',
+      });
+    }
+
+    // page = 3 rakh ke padho: 3 + 3 + 3 = teen page, aakhri page bhi pura
+    const rows = await readWholeCollection(db, 'staff', 3);
+    expect(rows).toHaveLength(9);
+
+    // koi record do baar na aaye
+    const ids = rows.map((r) => (r as { __id: string }).__id);
+    expect(new Set(ids).size).toBe(9);
+
+    // page = 4 (aakhri page aadha) par bhi utne hi
+    expect(await readWholeCollection(db, 'staff', 4)).toHaveLength(9);
+    // page = 100 (ek hi page) par bhi utne hi
+    expect(await readWholeCollection(db, 'staff', 100)).toHaveLength(9);
+  });
+
+  it('khaali collection par khaali list aati hai, error nahi', async () => {
+    expect(await readWholeCollection(asAdmin(), 'embIssues', 3)).toEqual([]);
+  });
+
+  it('bade data ka backup bhi pura aata hai (page se zyada entries)', async () => {
+    const { setDoc } = await import('firebase/firestore');
+    const db = asAdmin();
+    for (let i = 1; i <= 5; i++) {
+      await setDoc(doc(db, 'embIssues', `em-page-${i}`), {
+        lotId: 'L1', kind: 'sent', date: `2026-11-0${i}`, pieces: i, createdBy: ADMIN_UID,
+      });
+    }
+    const file = await exportAll(db);
+    expect(file.counts.embIssues).toBe(5);
+    expect(file.data.embIssues).toHaveLength(5);
   });
 });

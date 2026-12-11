@@ -121,3 +121,34 @@ describe('Checklist 17: supervisor ko rupaya kahin nahi dikh sakta', () => {
     expect(unexpected).toEqual([]);
   });
 });
+
+describe('Firestore ki hadd: ek query mein 10,000 se zyada nahi maang sakte', () => {
+  /**
+   * Asli phone par ye bug aaya tha:
+   * "Limit value in the structured query is over the maximum value of 10000"
+   * Ab poore code mein aisa koi number na ho, isko test pakad lega.
+   */
+  const MAX = 10000;
+
+  it('limit(...) / qLimit(...) mein koi number 10000 se bada nahi hai', () => {
+    const offenders: string[] = [];
+    for (const f of walk('src')) {
+      const src = readFileSync(f, 'utf8');
+      for (const m of src.matchAll(/\b(?:qLimit|limit)\s*\(\s*(\d+)\s*\)/g)) {
+        const n = Number(m[1]);
+        if (n > MAX) offenders.push(`${f}: limit(${n})`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('LIMITS wali settings bhi hadd ke andar hain', () => {
+    const src = readFileSync('src/data/core.ts', 'utf8');
+    const block = src.slice(src.indexOf('export const LIMITS'), src.indexOf('} as const', src.indexOf('export const LIMITS')));
+    const offenders: string[] = [];
+    for (const m of block.matchAll(/(\w+)\s*:\s*(\d+)/g)) {
+      if (Number(m[2]) > MAX) offenders.push(`${m[1]}: ${m[2]}`);
+    }
+    expect(offenders).toEqual([]);
+  });
+});
