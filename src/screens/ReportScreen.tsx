@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Screen } from '../components/Shell';
 import { AdminOnly, Btn, Empty, Field, Money, Spinner, useToast } from '../components/ui';
 import { Picker } from '../components/Picker';
+import { MissingRateWarning } from '../components/MissingRate';
 import { DesignThumb } from '../components/DesignThumb';
 import { useAppData } from '../data/AppData';
 import { useAuth } from '../auth/AuthProvider';
 import { entriesByRange } from '../data/work';
 import { LIMITS } from '../data/core';
 import { amountForEntry, rateForEntry } from '../domain/earnings';
+import { findMissingRates } from '../domain/rateCheck';
 import { STAGES, type Stage, type WorkEntry } from '../domain/types';
 import { useT } from '../i18n';
 import { roleLabel, stageLabel } from '../i18n/labels';
@@ -84,6 +86,13 @@ export function ReportScreen() {
       return b.pieces - a.pieces;
     });
   }, [filtered, isAdmin, rates, staffById]);
+
+  /* Jin kaamon ka rate nahi daala, unko saaf batao -- warna ₹0 chup-chaap
+     dikhta hai aur lagta hai app galat hai */
+  const missingRates = useMemo(
+    () => (isAdmin ? findMissingRates(filtered, rates) : []),
+    [filtered, rates, isAdmin],
+  );
 
   const totals = useMemo(
     () => ({
@@ -223,6 +232,7 @@ export function ReportScreen() {
       </div>
 
       {err ? <div className="banner red">{err}</div> : null}
+      <MissingRateWarning items={missingRates} />
       {rows === null ? <Spinner /> : null}
 
       {rows && rows.length >= LIMITS.report ? (

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Screen } from '../components/Shell';
 import { Badge, Btn, Empty, Field, Money, MoneyInput, Spinner, useConfirm, useToast } from '../components/ui';
+import { MissingRateWarning } from '../components/MissingRate';
 import { useAppData } from '../data/AppData';
 import { useAuth } from '../auth/AuthProvider';
 import {
@@ -9,6 +10,7 @@ import {
 import { attendanceByMonth, entriesByMonth } from '../data/work';
 import { advanceBalanceFor, buildHisab, carryInFor, snapshotFrom, type HisabCard } from '../domain/hisab';
 import { rateOn } from '../domain/rates';
+import { findMissingRates } from '../domain/rateCheck';
 import type { RateBook } from '../domain/earnings';
 import {
   SALARIED_ROLES, type Advance, type Attendance, type Kharchi, type PaymentSnapshot,
@@ -110,6 +112,9 @@ export function HisabScreen() {
     });
   }, [staff, entries, att, kharchi, advances, payments, salaries, rates, ym, cuts]);
 
+  /* Paisa dene se PEHLE pata chal jaye ki kisi kaam ka rate chhoot gaya hai */
+  const missingRates = useMemo(() => findMissingRates(entries, rates), [entries, rates]);
+
   const totals = useMemo(() => {
     let toPay = 0;
     let kh = 0;
@@ -139,6 +144,7 @@ export function HisabScreen() {
       </div>
 
       {err ? <div className="banner red">{err}</div> : null}
+      {!loading ? <MissingRateWarning items={missingRates} /> : null}
       {loading ? <Spinner /> : null}
       {!loading && rows.length === 0 ? <Empty text={t('hisab.noStaff')} /> : null}
 

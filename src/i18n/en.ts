@@ -276,6 +276,13 @@ export const en = {
   'rate.needRate': 'Enter a rate (0 or more)',
   'rate.paidMonthSafe': 'Months already marked Paid will not change',
   'rate.noHistory': 'No rate set yet',
+  'rate.missingTitle': 'Rate is not set, so this work is showing \u20B90:',
+  'rate.missingDhaga': 'Dhaga cutting rate ({n} pcs)',
+  'rate.missingPress': 'Press rate ({n} pcs)',
+  'rate.missingSilai': 'Silai rate of design {code} ({n} pcs)',
+  'rate.goSetRates': 'Open rate settings',
+  'rate.goSetDesign': 'Open designs',
+  'rate.missingHelp': 'Set the rate with the correct "applies from" date. Old entries will then get their money automatically.',
 
   // ---- kharchi / advance ----
   'kharchi.title': 'Kharchi / Advance',

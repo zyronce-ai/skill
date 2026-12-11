@@ -277,6 +277,13 @@ export const hi: Dict = {
   'rate.needRate': 'Rate likho (0 ya zyada)',
   'rate.paidMonthSafe': 'Jo mahine Paid ho gaye hain wo nahi badlenge',
   'rate.noHistory': 'Abhi rate nahi daala',
+  'rate.missingTitle': 'Rate nahi daala, isliye ye kaam \u20B90 dikha raha hai:',
+  'rate.missingDhaga': 'Dhaga cutting ka rate ({n} piece)',
+  'rate.missingPress': 'Press ka rate ({n} piece)',
+  'rate.missingSilai': 'Design {code} ka silai rate ({n} piece)',
+  'rate.goSetRates': 'Rate setting kholo',
+  'rate.goSetDesign': 'Design kholo',
+  'rate.missingHelp': 'Rate daal do, aur "kis tareekh se" sahi chuno. Purani entry ka paisa apne aap ban jayega.',
 
   // ---- kharchi / advance ----
   'kharchi.title': 'Kharchi / Advance',
