@@ -4,6 +4,7 @@ import { Screen } from '../components/Shell';
 import { Btn, Chips, Field, MoneyInput, NumInput, Spinner, useToast } from '../components/ui';
 import { DesignThumb } from '../components/DesignThumb';
 import { useAppData } from '../data/AppData';
+import { DesignForm } from './DesignScreen';
 import { useAuth } from '../auth/AuthProvider';
 import { lotNoTaken, saveLot } from '../data/work';
 import { CATEGORIES, type Category } from '../domain/types';
@@ -16,7 +17,7 @@ export function LotFormScreen() {
   const t = useT();
   const nav = useNavigate();
   const { id } = useParams();
-  const { designs, lots, reloadLots, loading } = useAppData();
+  const { designs, lots, reload, reloadLots, loading } = useAppData();
   const { isAdmin } = useAuth();
   const toast = useToast();
 
@@ -35,6 +36,8 @@ export function LotFormScreen() {
   const [notes, setNotes] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /* Lot banate-banate hi naya design jod sakein, bhara hua form na ude */
+  const [addingDesign, setAddingDesign] = useState(false);
 
   useEffect(() => {
     if (!editing) return;
@@ -135,7 +138,7 @@ export function LotFormScreen() {
             {t('lot.noDesignsAtAll')}
             <div className="mt">
               {isAdmin ? (
-                <Btn kind="ghost" size="sm" onClick={() => nav('/design')}>
+                <Btn kind="ghost" size="sm" onClick={() => setAddingDesign(true)}>
                   {t('lot.goMakeDesign')}
                 </Btn>
               ) : (
@@ -148,7 +151,7 @@ export function LotFormScreen() {
             {t('lot.noDesignInCat', { cat: catLabel(t, cat) })}
             {isAdmin ? (
               <div className="mt">
-                <Btn kind="ghost" size="sm" onClick={() => nav('/design')}>
+                <Btn kind="ghost" size="sm" onClick={() => setAddingDesign(true)}>
                   {t('lot.goMakeDesign')}
                 </Btn>
               </div>
@@ -158,6 +161,16 @@ export function LotFormScreen() {
 
         <div className="scrollx">
           <div className="row" style={{ paddingBottom: 4 }}>
+            {isAdmin && !hasEntries ? (
+              <button
+                type="button"
+                className="chip"
+                onClick={() => setAddingDesign(true)}
+                style={{ flex: 'none' }}
+              >
+                + {t('design.new')}
+              </button>
+            ) : null}
             {designOptions.map((d) => (
               <button
                 key={d.id}
@@ -195,6 +208,21 @@ export function LotFormScreen() {
 
         <Btn onClick={submit} disabled={busy}>{busy ? t('common.loading') : t('common.save')}</Btn>
       </div>
+      {addingDesign ? (
+        <DesignForm
+          design={null}
+          rate={null}
+          onClose={() => setAddingDesign(false)}
+          onSaved={async (newId, newCat) => {
+            setAddingDesign(false);
+            await reload();
+            // nayi design turant chun lo, aur uski category par aa jao
+            setCat(newCat);
+            setDesignId(newId);
+            toast.ok(t('design.saved'));
+          }}
+        />
+      ) : null}
       {toast.node}
     </Screen>
   );

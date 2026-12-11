@@ -87,13 +87,14 @@ export function DesignScreen() {
   );
 }
 
-function DesignForm({
+export function DesignForm({
   design, rate, onClose, onSaved,
 }: {
   design: Design | null;
   rate: RateDoc | null;
   onClose: () => void;
-  onSaved: () => Promise<void>;
+  /** Nayi/badli hui design ki id aur category wapas milti hai */
+  onSaved: (id: string, category: Category) => Promise<void>;
 }) {
   const t = useT();
   const camRef = useRef<HTMLInputElement>(null);
@@ -162,7 +163,7 @@ function DesignForm({
         }
         if (n !== (rate?.current ?? null)) await setDesignRate(id, n, rateFrom);
       }
-      await onSaved();
+      await onSaved(id, cat);
     } catch (e) {
       setErr(t(errKey(e)));
     } finally {

@@ -29,16 +29,30 @@ body {
   background: var(--bg);
   color: var(--ink);
   line-height: 1.45;
-  overscroll-behavior-y: none;
+  /* Page khud scroll na kare -- scroll sirf .content ke andar.
+     (body par position:fixed JAAN-BOOJH KE nahi lagaya: keyboard
+     khulne par input chhup jata hai.) */
+  overscroll-behavior: none;
+  overflow: hidden;
 }
 
 input, select, button, textarea { font: inherit; color: inherit; }
 
-/* ---------- layout ---------- */
-.app { display: flex; flex-direction: column; min-height: 100%; }
+/* ---------- layout ----------
+   Upar ki patti aur neeche ka navbar HILNE nahi chahiye.
+   Isliye app poore screen ki height leta hai aur SIRF beech ka
+   hissa (.content) scroll hota hai. Pehle sticky/fixed se WebView
+   mein patti hilti thi.                                           */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
 
 .topbar {
-  position: sticky; top: 0; z-index: 20;
+  flex: 0 0 auto; z-index: 20;
   display: flex; align-items: center; gap: 8px;
   padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top));
   background: var(--teal); color: #fff;
@@ -72,10 +86,18 @@ input, select, button, textarea { font: inherit; color: inherit; }
 .netbadge.syncing .dot { background: #fff; animation: blink 1s infinite; }
 @keyframes blink { 50% { opacity: .25; } }
 
-.content { flex: 1; padding: 12px; padding-bottom: 90px; }
+.content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 12px;
+  padding-bottom: 24px;
+}
 
 .bottomnav {
-  position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+  flex: 0 0 auto; z-index: 20;
   display: grid; grid-template-columns: repeat(4, 1fr);
   background: #fff; border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
@@ -237,7 +259,7 @@ h3 { font-size: .95rem; margin: 12px 0 6px; color: var(--ink-soft); text-transfo
 .banner.info { background: var(--teal-light); color: var(--teal-dark); border-color: #bfe3df; }
 
 /* ---------- login ---------- */
-.login { max-width: 420px; margin: 0 auto; padding: 24px 16px; }
+.login { flex: 1 1 auto; min-height: 0; overflow-y: auto; max-width: 420px; width: 100%; margin: 0 auto; padding: 24px 16px; }
 .login .logo {
   width: 74px; height: 74px; border-radius: 18px; background: var(--teal); color: #fff;
   display: flex; align-items: center; justify-content: center; font-size: 2rem;
