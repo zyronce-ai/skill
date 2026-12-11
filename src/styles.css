@@ -1,0 +1,324 @@
+/* Karkhana Hisab - mobile first, bade button, bada text, saste phone ke liye halka */
+
+:root {
+  --teal: #0f766e;
+  --teal-dark: #0b5a54;
+  --teal-light: #e6f4f2;
+  --red: #c62828;
+  --red-light: #fdecea;
+  --green: #1b7f3b;
+  --green-light: #e7f6ec;
+  --amber: #b45309;
+  --amber-light: #fef3c7;
+  --ink: #16191d;
+  --ink-soft: #5b6470;
+  --line: #d8dee6;
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --radius: 12px;
+  --tap: 52px;
+  font-size: 17px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body, #root { height: 100%; margin: 0; }
+
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.45;
+  /* Page khud scroll na kare -- scroll sirf .content ke andar.
+     (body par position:fixed JAAN-BOOJH KE nahi lagaya: keyboard
+     khulne par input chhup jata hai.) */
+  overscroll-behavior: none;
+  overflow: hidden;
+}
+
+input, select, button, textarea { font: inherit; color: inherit; }
+
+/* ---------- layout ----------
+   Upar ki patti aur neeche ka navbar HILNE nahi chahiye.
+   Isliye app poore screen ki height leta hai aur SIRF beech ka
+   hissa (.content) scroll hota hai. Pehle sticky/fixed se WebView
+   mein patti hilti thi.                                           */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.topbar {
+  flex: 0 0 auto; z-index: 20;
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top));
+  background: var(--teal); color: #fff;
+}
+.topbar h1 { font-size: 1.05rem; margin: 0; flex: 1; font-weight: 700; }
+.topbar .sub { font-size: .8rem; opacity: .85; font-weight: 400; display: block; }
+
+.backbtn {
+  background: rgba(255,255,255,.18); border: 0; color: #fff;
+  min-width: 40px; height: 40px; border-radius: 10px; font-size: 1.2rem;
+}
+
+.langtoggle {
+  display: flex; background: rgba(255,255,255,.18); border-radius: 10px; overflow: hidden;
+}
+.langtoggle button {
+  background: transparent; border: 0; color: #fff; padding: 8px 10px;
+  font-size: .85rem; font-weight: 700; min-width: 42px;
+}
+.langtoggle button[aria-pressed='true'] { background: #fff; color: var(--teal); }
+
+.netbadge {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: .72rem; padding: 4px 8px; border-radius: 99px; font-weight: 700;
+  background: rgba(255,255,255,.2);
+}
+.netbadge .dot { width: 8px; height: 8px; border-radius: 99px; background: #7ee2a8; }
+.netbadge.offline { background: var(--red); }
+.netbadge.offline .dot { background: #fff; }
+.netbadge.syncing { background: var(--amber); }
+.netbadge.syncing .dot { background: #fff; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+
+.content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 12px;
+  padding-bottom: 24px;
+}
+
+.bottomnav {
+  flex: 0 0 auto; z-index: 20;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: #fff; border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.bottomnav a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; padding: 8px 2px; min-height: 60px;
+  text-decoration: none; color: var(--ink-soft); font-size: .78rem; font-weight: 600;
+}
+.bottomnav a.on { color: var(--teal); background: var(--teal-light); }
+.bottomnav .ico { font-size: 1.25rem; line-height: 1; }
+
+/* ---------- blocks ---------- */
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 12px; margin-bottom: 12px;
+}
+.card.flag-red { border-left: 6px solid var(--red); }
+.card.flag-green { border-left: 6px solid var(--green); }
+
+.row { display: flex; align-items: center; gap: 8px; }
+.row.wrap { flex-wrap: wrap; }
+.row.between { justify-content: space-between; }
+.grow { flex: 1; min-width: 0; }
+.muted { color: var(--ink-soft); }
+.small { font-size: .82rem; }
+.big { font-size: 1.3rem; font-weight: 800; }
+.center { text-align: center; }
+.right { text-align: right; }
+.mt { margin-top: 12px; }
+.mb { margin-bottom: 12px; }
+.nowrap { white-space: nowrap; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+h2 { font-size: 1.05rem; margin: 16px 0 8px; }
+h3 { font-size: .95rem; margin: 12px 0 6px; color: var(--ink-soft); text-transform: none; }
+
+/* ---------- form ---------- */
+.field { margin-bottom: 12px; }
+.field > label {
+  display: block; font-size: .85rem; font-weight: 700; margin-bottom: 4px; color: var(--ink-soft);
+}
+.field input, .field select, .field textarea {
+  width: 100%; min-height: var(--tap); padding: 10px 12px;
+  border: 2px solid var(--line); border-radius: 10px; background: #fff;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  outline: none; border-color: var(--teal);
+}
+.field input.num { font-size: 1.4rem; font-weight: 800; text-align: center; letter-spacing: 1px; }
+.field .hint { font-size: .78rem; color: var(--ink-soft); margin-top: 3px; }
+.field .err { font-size: .82rem; color: var(--red); margin-top: 3px; font-weight: 600; }
+
+.btn {
+  min-height: var(--tap); padding: 12px 16px; border-radius: 10px;
+  border: 2px solid var(--teal); background: var(--teal); color: #fff;
+  font-weight: 700; font-size: 1rem; width: 100%;
+}
+.btn:active { transform: translateY(1px); }
+.btn[disabled] { opacity: .5; }
+.btn.ghost { background: #fff; color: var(--teal); }
+.btn.danger { background: var(--red); border-color: var(--red); }
+.btn.danger.ghost { background: #fff; color: var(--red); }
+.btn.grey { background: #fff; color: var(--ink-soft); border-color: var(--line); }
+.btn.sm { min-height: 40px; padding: 8px 12px; font-size: .88rem; width: auto; }
+.btn.auto { width: auto; }
+
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  min-height: 46px; padding: 10px 14px; border-radius: 10px;
+  border: 2px solid var(--line); background: #fff; font-weight: 700; font-size: .92rem;
+}
+.chip[aria-pressed='true'] { background: var(--teal); color: #fff; border-color: var(--teal); }
+
+.stagegrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stagegrid .chip { width: 100%; min-height: 56px; }
+
+/* ---------- badges ---------- */
+.badge {
+  display: inline-block; padding: 3px 9px; border-radius: 99px;
+  font-size: .75rem; font-weight: 800;
+  background: var(--teal-light); color: var(--teal-dark);
+}
+.badge.red { background: var(--red-light); color: var(--red); }
+.badge.green { background: var(--green-light); color: var(--green); }
+.badge.amber { background: var(--amber-light); color: var(--amber); }
+.badge.grey { background: #eceff3; color: var(--ink-soft); }
+
+/* ---------- design photo ---------- */
+.thumb {
+  width: 54px; height: 54px; border-radius: 10px; flex: none;
+  object-fit: cover; background: #eceff3; border: 1px solid var(--line);
+}
+.thumb.lg { width: 84px; height: 84px; }
+.thumb.code {
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 800; font-size: .8rem; text-align: center; line-height: 1.1;
+  border: 0; padding: 2px;
+}
+
+/* ---------- progress rows ---------- */
+.prow { margin-top: 8px; }
+.prow .ptop { display: flex; justify-content: space-between; font-size: .85rem; font-weight: 700; }
+.prow .pbar { height: 10px; border-radius: 99px; background: #eceff3; overflow: hidden; margin-top: 3px; }
+.prow .pfill { height: 100%; background: var(--teal); border-radius: 99px; }
+.prow.done .pfill { background: var(--green); }
+.prow.stuck .pfill { background: var(--red); }
+.prow.stuck .ptop { color: var(--red); }
+.prow.done .ptop { color: var(--green); }
+
+/* ---------- table ---------- */
+.tbl { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.tbl th, .tbl td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.tbl th { font-size: .78rem; color: var(--ink-soft); text-transform: uppercase; }
+.tbl td.n, .tbl th.n { text-align: right; white-space: nowrap; }
+.scrollx { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* ---------- list item ---------- */
+.item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.item:last-child { border-bottom: 0; }
+
+/* ---------- money ---------- */
+.money { font-weight: 800; font-variant-numeric: tabular-nums; }
+.money.neg { color: var(--red); }
+.money.pay { color: var(--green); }
+
+/* ---------- dialog ---------- */
+.backdrop {
+  position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45);
+  display: flex; align-items: flex-end; justify-content: center; padding: 12px;
+}
+.dialog {
+  background: #fff; border-radius: 16px; padding: 16px; width: 100%; max-width: 480px;
+  max-height: 85vh; overflow: auto;
+}
+.dialog h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--ink); }
+.dialog .acts { display: flex; gap: 8px; margin-top: 16px; }
+.dialog .acts .btn { flex: 1; }
+
+/* ---------- toast ---------- */
+.toast {
+  position: fixed; left: 12px; right: 12px; bottom: 80px; z-index: 60;
+  background: var(--ink); color: #fff; padding: 12px 14px; border-radius: 10px;
+  font-weight: 700; text-align: center;
+}
+.toast.err { background: var(--red); }
+.toast.ok { background: var(--green); }
+
+/* ---------- banner ---------- */
+.banner {
+  border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px;
+  font-weight: 600; font-size: .9rem;
+  background: var(--amber-light); color: var(--amber); border: 1px solid #f3d7a1;
+}
+.banner.red { background: var(--red-light); color: var(--red); border-color: #f5c6c2; }
+.banner.info { background: var(--teal-light); color: var(--teal-dark); border-color: #bfe3df; }
+
+/* ---------- login ---------- */
+.login { flex: 1 1 auto; min-height: 0; overflow-y: auto; max-width: 420px; width: 100%; margin: 0 auto; padding: 24px 16px; }
+.login .logo {
+  width: 74px; height: 74px; border-radius: 18px; background: var(--teal); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 2rem;
+  margin: 0 auto 12px;
+}
+
+.spinner {
+  width: 26px; height: 26px; border: 3px solid var(--line); border-top-color: var(--teal);
+  border-radius: 99px; animation: spin .8s linear infinite; margin: 20px auto;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.sep { height: 1px; background: var(--line); margin: 12px 0; }
+
+.menu a, .menu button {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 14px 12px; border: 0; border-bottom: 1px solid var(--line);
+  background: #fff; text-decoration: none; color: var(--ink);
+  font-size: 1rem; font-weight: 600; text-align: left; min-height: var(--tap);
+}
+.menu a:last-child, .menu button:last-child { border-bottom: 0; }
+.menu .ico { font-size: 1.2rem; width: 26px; text-align: center; }
+
+/* ---------- app ke andar wala dropdown (Picker) ---------- */
+.pickbtn {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: var(--tap); padding: 10px 12px;
+  border: 2px solid var(--line); border-radius: 10px; background: #fff;
+  font-weight: 600; color: var(--ink);
+}
+.pickbtn:disabled { opacity: .55; }
+.pickico { display: flex; flex: none; }
+
+.picklist { max-height: 55vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+.pickrow {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 54px; padding: 10px 12px;
+  border: 0; border-bottom: 1px solid var(--line);
+  background: #fff; font-size: 1rem; font-weight: 600; color: var(--ink);
+}
+.pickrow:last-child { border-bottom: 0; }
+.pickrow.on { background: var(--teal-light); color: var(--teal-dark); }
+.pickrow:disabled { opacity: .5; }
+.pickrow .tick { color: var(--teal); font-weight: 800; }
+
+/* ---------- photo chunne ke do button ---------- */
+.photobtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.photobtns .btn { flex: 1; min-width: 120px; }
+
+/* ---------- size-wise target ka grid ---------- */
+.sizegrid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+}
+.sizecell { display: flex; flex-direction: column; gap: 3px; }
+.sizecell label { font-size: .78rem; font-weight: 800; color: var(--ink-soft); text-align: center; }
+.sizecell input {
+  min-height: 46px; padding: 6px 8px; text-align: center;
+  border: 2px solid var(--line); border-radius: 10px; background: #fff;
+  font-size: 1.15rem; font-weight: 800;
+}
+.sizecell input:focus { outline: none; border-color: var(--teal); }

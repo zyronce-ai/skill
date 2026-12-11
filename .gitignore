@@ -1,0 +1,45 @@
+# ---- node ----
+node_modules/
+dist/
+*.log
+
+# ---- env: ASLI config kabhi commit nahi ----
+.env
+.env.local
+.env.production
+.env.*.local
+
+# ---- KEYSTORE / PASSWORD: ye kabhi repo mein nahi jayenge ----
+*.keystore
+*.jks
+*.p12
+*.b64
+ks-pass.txt
+keystore/
+google-services.json
+service-account*.json
+
+# ---- android build ----
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+.gradle/
+
+# ---- firebase emulator ----
+firestore-debug.log
+firebase-debug.log
+ui-debug.log
+.firebase/
+
+# ---- editor / os ----
+.DS_Store
+.idea/
+*.iml
+.vscode/
+
+# ---- typescript build cache ----
+*.tsbuildinfo

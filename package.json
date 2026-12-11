@@ -1,0 +1,42 @@
+{
+  "name": "karkhana-hisab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Karkhana Hisab - silai karkhana ka hisab app (React + Vite + Capacitor + Firebase)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --noEmit false --emitDeclarationOnly false",
+    "test": "vitest run tests/calc",
+    "test:calc": "vitest run tests/calc",
+    "test:rules": "firebase emulators:exec --only firestore --project karkhana-test \"vitest run tests/rules\"",
+    "test:all": "npm run test:calc && npm run test:rules",
+    "bump": "node scripts/bump-version.mjs",
+    "cap:sync": "cap sync android",
+    "android:build": "cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "firebase": "^11.10.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.6.2",
+    "xlsx": "^0.18.5",
+    "@capacitor/android": "^7.2.0",
+    "@capacitor/core": "^7.2.0",
+    "@capacitor/filesystem": "^7.0.1",
+    "@capacitor/share": "^7.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.2.0",
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.5",
+    "@vitejs/plugin-react": "^4.5.1",
+    "firebase-tools": "^14.6.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.2"
+  }
+}
