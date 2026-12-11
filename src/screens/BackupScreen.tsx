@@ -8,7 +8,10 @@ import { useAppData } from '../data/AppData';
 import { useT } from '../i18n';
 import { errKey } from '../lib/errors';
 import { excelBase64, EXCEL_MIME, type Row } from '../lib/sheet';
-import { saveAndShare, saveAndShareBinary } from '../lib/share';
+import {
+  isNative, saveAndShare, saveAndShareBinary, saveBinary, saveText, shareFiles,
+  type SavedFile,
+} from '../lib/share';
 import { fmtDateTime, todayIST } from '../lib/tz';
 
 export function BackupScreen() {
@@ -23,6 +26,10 @@ export function BackupScreen() {
   const [picked, setPicked] = useState<BackupFile | null>(null);
   const [confirmText, setConfirmText] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  // Asli technical message (dikkat pakadne ke liye)
+  const [detail, setDetail] = useState<string | null>(null);
+  // Error kahan se aaya: backup lete waqt ya restore karte waqt
+  const [errWhere, setErrWhere] = useState<'backup' | 'restore' | null>(null);
 
   useEffect(() => {
     getBackupMeta()
@@ -32,19 +39,22 @@ export function BackupScreen() {
 
   const takeBackup = async () => {
     setErr(null);
+    setDetail(null);
+    setErrWhere(null);
     setWorking(t('backup.taking'));
+    let step = 'read';
     try {
+      // 1) saara data padho
       const data = await exportAll();
       const day = todayIST();
 
-      // 1) JSON (restore ke liye)
-      await saveAndShare(
-        `karkhana-backup-${day}.json`,
-        JSON.stringify(data),
-        'application/json',
-      );
+      // 2) dono file phone mein likho (abhi share nahi)
+      step = 'write';
+      const files: SavedFile[] = [];
+      const jsonName = `karkhana-backup-${day}.json`;
+      const xlsName = `karkhana-backup-${day}.xlsx`;
 
-      // 2) Excel (padhne ke liye) -- photo wali collection chhod dete hain
+      // Excel mein photo wali collection nahi jati (bahut bhaari ho jati hai)
       const sheets = Object.entries(data.data)
         .filter(([name]) => name !== 'designPhotos')
         .map(([name, rows]) => ({
@@ -62,13 +72,33 @@ export function BackupScreen() {
             return out;
           }),
         }));
-      await saveAndShareBinary(`karkhana-backup-${day}.xlsx`, await excelBase64(sheets), EXCEL_MIME);
+      const xlsB64 = await excelBase64(sheets);
 
+      if (isNative()) {
+        files.push(await saveText(jsonName, JSON.stringify(data)));
+        files.push(await saveBinary(xlsName, xlsB64));
+
+        // 3) EK HI share sheet mein dono file
+        step = 'share';
+        const r = await shareFiles(files, jsonName);
+        if (r === 'shared') toast.ok(t('backup.done'));
+        else toast.ok(t('backup.shareFailed'));
+      } else {
+        // Browser par do download
+        step = 'download';
+        await saveAndShare(jsonName, JSON.stringify(data), 'application/json');
+        await saveAndShareBinary(xlsName, xlsB64, EXCEL_MIME);
+        toast.ok(t('backup.done'));
+      }
+
+      step = 'meta';
       await touchBackupMeta(appUser!.uid);
       setLast(Date.now());
-      toast.ok(t('backup.done'));
     } catch (e) {
       setErr(t(errKey(e)));
+      setErrWhere('backup');
+      // Asli message bhi dikhao, taki dikkat pakdi ja sake
+      setDetail(`[${step}] ${String((e as Error)?.message ?? e)}`);
     } finally {
       setWorking(null);
     }
@@ -102,10 +132,24 @@ export function BackupScreen() {
       toast.ok(t('backup.restored', { n }));
     } catch (e) {
       setErr(t(errKey(e)));
+      setErrWhere('restore');
+      setDetail(String((e as Error)?.message ?? e));
     } finally {
       setWorking(null);
     }
   };
+
+  const errorBox = (where: 'backup' | 'restore') =>
+    err && errWhere === where ? (
+      <div className="banner red mt">
+        {err}
+        {detail ? (
+          <div className="small" style={{ marginTop: 6, opacity: 0.85, wordBreak: 'break-word' }}>
+            {detail}
+          </div>
+        ) : null}
+      </div>
+    ) : null;
 
   return (
     <Screen title={t('backup.title')} back>
@@ -126,6 +170,7 @@ export function BackupScreen() {
             {working ?? t('backup.take')}
           </Btn>
         </div>
+        {errorBox('backup')}
       </div>
 
       <h2>{t('backup.restore')}</h2>
@@ -174,7 +219,7 @@ export function BackupScreen() {
           </div>
         ) : null}
 
-        {err ? <div className="banner red mt">{err}</div> : null}
+        {errorBox('restore')}
         {working ? <Spinner /> : null}
       </div>
 
