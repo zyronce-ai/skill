@@ -149,6 +149,12 @@ export const en = {
   'lot.closeLot': 'Close lot',
   'lot.reopenLot': 'Reopen lot',
   'lot.dupNo': 'This lot number already exists',
+  'lot.needDesign': 'Please select a design',
+  'lot.needLotNo': 'Please write the lot number',
+  'lot.noDesignInCat': 'No design in {cat}. Pick another category above, or add a design.',
+  'lot.noDesignsAtAll': 'No design added yet. A lot needs a design, so add one first.',
+  'lot.goMakeDesign': 'Add design now',
+  'lot.askOwnerDesign': 'Ask the owner to add a design first.',
   'lot.designLocked': 'Entries already exist, so the design cannot be changed',
   'lot.confirmClose': 'Close this lot? It will be hidden from the entry screen.',
   'lot.confirmReopen': 'Reopen this lot?',
@@ -195,6 +201,9 @@ export const en = {
   'entry.noOpenLots': 'No open lot. Make a new lot first.',
   'entry.newLot': 'New lot',
   'entry.lotClosed': 'This lot is closed',
+  'entry.noStaffForStage': 'No active staff for this work ({role}). Add staff first.',
+  'entry.goMakeStaff': 'Add staff now',
+  'entry.askOwnerStaff': 'Ask the owner to add staff first.',
 
   // ---- hazri ----
   'hazri.title': 'Attendance (leave)',

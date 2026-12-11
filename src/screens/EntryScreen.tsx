@@ -19,7 +19,7 @@ export function EntryScreen() {
   const t = useT();
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const { appUser } = useAuth();
+  const { appUser, isAdmin } = useAuth();
   const { lots, staff, staffById, designById, reloadLots } = useAppData();
   const toast = useToast();
   const confirm = useConfirm();
@@ -198,6 +198,22 @@ export function EntryScreen() {
         <h3>{t('entry.whoDidIt')}</h3>
         {STAGE_ROLES[stage].length === 0 ? (
           <div className="muted">{t('entry.nobody')}</div>
+        ) : staffOptions.length === 0 ? (
+          /* Khali dropdown kabhi nahi -- saaf batao kya karna hai */
+          <div className="banner red">
+            {t('entry.noStaffForStage', {
+              role: STAGE_ROLES[stage].map((r) => roleLabel(t, r)).join(' / '),
+            })}
+            <div className="mt">
+              {isAdmin ? (
+                <Btn kind="ghost" size="sm" onClick={() => nav('/staff')}>
+                  {t('entry.goMakeStaff')}
+                </Btn>
+              ) : (
+                <span className="small">{t('entry.askOwnerStaff')}</span>
+              )}
+            </div>
+          </div>
         ) : (
           <Field hint={STAGE_STAFF_OPTIONAL[stage] ? t('common.optional') : undefined}>
             <select value={staffId} onChange={(e) => setStaffId(e.target.value)}>

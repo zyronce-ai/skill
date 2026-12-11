@@ -150,6 +150,12 @@ export const hi: Dict = {
   'lot.closeLot': 'Lot band karo',
   'lot.reopenLot': 'Lot dobara chalu karo',
   'lot.dupNo': 'Ye lot number pehle se hai',
+  'lot.needDesign': 'Pehle design chuno',
+  'lot.needLotNo': 'Lot number likho',
+  'lot.noDesignInCat': '{cat} mein koi design nahi hai. Upar doosri category chuno, ya naya design banao.',
+  'lot.noDesignsAtAll': 'Abhi koi design nahi bana. Lot ke liye design zaruri hai, pehle wo banao.',
+  'lot.goMakeDesign': 'Abhi design banao',
+  'lot.askOwnerDesign': 'Malik se kaho ki pehle design banaye.',
   'lot.designLocked': 'Entry aa chuki hai, isliye design nahi badal sakta',
   'lot.confirmClose': 'Lot band karna hai? Ye entry screen se hat jayega.',
   'lot.confirmReopen': 'Lot dobara chalu karna hai?',
@@ -196,6 +202,9 @@ export const hi: Dict = {
   'entry.noOpenLots': 'Koi chalu lot nahi hai. Pehle lot banao.',
   'entry.newLot': 'Naya lot',
   'entry.lotClosed': 'Ye lot band hai',
+  'entry.noStaffForStage': 'Is kaam ke liye koi chalu staff nahi hai ({role}). Pehle staff jodo.',
+  'entry.goMakeStaff': 'Abhi staff jodo',
+  'entry.askOwnerStaff': 'Malik se kaho ki pehle staff jode.',
 
   // ---- hazri ----
   'hazri.title': 'Hazri (chhutti)',

@@ -4,6 +4,7 @@ import { Screen } from '../components/Shell';
 import { Btn, Chips, Field, MoneyInput, NumInput, Spinner, useToast } from '../components/ui';
 import { DesignThumb } from '../components/DesignThumb';
 import { useAppData } from '../data/AppData';
+import { useAuth } from '../auth/AuthProvider';
 import { lotNoTaken, saveLot } from '../data/work';
 import { CATEGORIES, type Category } from '../domain/types';
 import { useT } from '../i18n';
@@ -16,6 +17,7 @@ export function LotFormScreen() {
   const nav = useNavigate();
   const { id } = useParams();
   const { designs, lots, reloadLots, loading } = useAppData();
+  const { isAdmin } = useAuth();
   const toast = useToast();
 
   const editing = lots.find((l) => l.id === id) ?? null;
@@ -51,12 +53,26 @@ export function LotFormScreen() {
     [designs, cat, designId],
   );
 
+  /** Kis category mein design hai hi nahi, ye pata hona chahiye */
+  const usableDesigns = useMemo(() => designs.filter((d) => d.active), [designs]);
+
+  /**
+   * Naya lot kholte waqt wahi category chuno jisme design asli mein hain.
+   * Warna "Kurta" default rehta tha aur Kurta mein design na hone par
+   * neeche khali jagah dikhti thi -- aadmi atak jata tha.
+   */
+  useEffect(() => {
+    if (editing || !usableDesigns.length) return;
+    if (usableDesigns.some((d) => d.category === cat)) return;
+    setCat(usableDesigns[0].category);
+  }, [editing, usableDesigns, cat]);
+
   const selDesign = designs.find((d) => d.id === designId) ?? null;
 
   const submit = async () => {
     setErr(null);
-    if (!lotNo.trim()) return setErr(t('err.required'));
-    if (!designId) return setErr(t('entry.needLot'));
+    if (!lotNo.trim()) return setErr(t('lot.needLotNo'));
+    if (!designId) return setErr(t('lot.needDesign'));
     const tp = Number(target);
     if (!Number.isInteger(tp) || tp <= 0) return setErr(t('err.positiveNumber'));
     if (isFuture(received)) return setErr(t('err.noFutureDate'));
@@ -111,6 +127,35 @@ export function LotFormScreen() {
 
         <h3>{t('lot.design')}</h3>
         {hasEntries ? <div className="banner">{t('lot.designLocked')}</div> : null}
+
+        {/* Design chunne ki jagah KABHI khali nahi dikhni chahiye --
+            saaf batao kya karna hai */}
+        {usableDesigns.length === 0 ? (
+          <div className="banner red">
+            {t('lot.noDesignsAtAll')}
+            <div className="mt">
+              {isAdmin ? (
+                <Btn kind="ghost" size="sm" onClick={() => nav('/design')}>
+                  {t('lot.goMakeDesign')}
+                </Btn>
+              ) : (
+                <span className="small">{t('lot.askOwnerDesign')}</span>
+              )}
+            </div>
+          </div>
+        ) : designOptions.length === 0 ? (
+          <div className="banner">
+            {t('lot.noDesignInCat', { cat: catLabel(t, cat) })}
+            {isAdmin ? (
+              <div className="mt">
+                <Btn kind="ghost" size="sm" onClick={() => nav('/design')}>
+                  {t('lot.goMakeDesign')}
+                </Btn>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         <div className="scrollx">
           <div className="row" style={{ paddingBottom: 4 }}>
             {designOptions.map((d) => (
