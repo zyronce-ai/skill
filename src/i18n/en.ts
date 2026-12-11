@@ -108,6 +108,22 @@ export const en = {
   'stage.press': 'Press',
   'stage.jama': 'Office jama',
 
+  // ---- sizes ----
+  'size.title': 'Size',
+  'size.sizeWise': 'Size-wise (optional)',
+  'size.hint': 'Fill the sizes you need. The total target is then added up for you.',
+  'size.total': 'Total of sizes',
+  'size.needSize': 'Please select a size',
+  'size.noSizes': 'No sizes were set for this lot',
+  'size.wise': 'Size-wise',
+  'size.untagged': 'Without size',
+  'size.stageStatus': '{stage} ({size}): {done}/{base}, {pending} left',
+  'size.overLimit': 'Careful: {size} size {stage} will become {willBe}, but only {base} are done before it in {size}. Save anyway?',
+  'size.addMore': 'This size is not in the lot. Add it in the lot first.',
+  'size.target': 'Target',
+  'size.left': 'Left',
+  'size.freeLong': 'Free size',
+
   // ---- categories ----
   'cat.kurta': 'Kurta',
   'cat.set': 'Set',

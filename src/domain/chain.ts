@@ -1,4 +1,6 @@
-import { STAGES, type Lot, type LotCounters, type Stage } from './types';
+import {
+  SIZES, STAGES, type Lot, type LotCounters, type Size, type SizeMap, type Stage,
+} from './types';
 
 /** Chain: cutting -> silai -> dhaga -> press -> jama */
 export const PREV_STAGE: Record<Stage, Stage | null> = {
@@ -102,4 +104,102 @@ export function combineCounters(lots: Lot[]): { counters: LotCounters; target: n
     for (const s of STAGES) counters[s] += l.c?.[s] ?? 0;
   }
   return { counters, target };
+}
+
+// ===========================================================================
+//  SIZE ka hisab (S / M / L / XL ...)
+// ===========================================================================
+
+
+/** Is lot mein size rakhi gayi hai ya nahi */
+export function hasSizes(lot: Pick<Lot, 'sizeTargets'>): boolean {
+  const st = lot.sizeTargets;
+  if (!st) return false;
+  return SIZES.some((s) => (st[s] ?? 0) > 0);
+}
+
+/** Jin size ka target rakha gaya hai, sirf wahi (chain order mein) */
+export function lotSizes(lot: Pick<Lot, 'sizeTargets'>): Size[] {
+  const st = lot.sizeTargets ?? {};
+  return SIZES.filter((s) => (st[s] ?? 0) > 0);
+}
+
+/** Sab size ke target ka jod */
+export function sizeTargetTotal(sizeTargets: SizeMap<number> | undefined): number {
+  if (!sizeTargets) return 0;
+  return SIZES.reduce((sum, s) => sum + (sizeTargets[s] ?? 0), 0);
+}
+
+/** Ek size ke counters (na ho to sab 0) */
+export function countersOfSize(
+  cs: SizeMap<LotCounters> | undefined,
+  size: Size,
+): LotCounters {
+  const c = cs?.[size];
+  return {
+    cutting: c?.cutting ?? 0,
+    silai: c?.silai ?? 0,
+    dhaga: c?.dhaga ?? 0,
+    press: c?.press ?? 0,
+    jama: c?.jama ?? 0,
+  };
+}
+
+/** Ek size ka pura chain (jaise pure lot ka chain, par sirf us size ka) */
+export function sizeStageRows(
+  lot: Pick<Lot, 'cs' | 'sizeTargets'>,
+  size: Size,
+): StageRow[] {
+  return stageRows(countersOfSize(lot.cs, size), lot.sizeTargets?.[size] ?? 0);
+}
+
+/**
+ * Size ke saath over-limit check.
+ *
+ * Jab lot mein size rakhi ho, to asli sawaal ye hai:
+ * "M size ki silai, M size ki cutting se zyada to nahi ho rahi?"
+ * Pure lot ka total theek lag sakta hai aur phir bhi ek size galat ho
+ * sakti hai -- isliye size wala check zyada kaam ka hai.
+ */
+export function checkOverLimitSize(
+  stage: Stage,
+  addPieces: number,
+  lot: Pick<Lot, 'cs' | 'sizeTargets'>,
+  size: Size,
+): OverLimitCheck {
+  const counters = countersOfSize(lot.cs, size);
+  const target = lot.sizeTargets?.[size] ?? 0;
+  return checkOverLimit(stage, addPieces, counters, target);
+}
+
+/** Size-wise jod: har size ka ek stage ka done (table dikhane ke liye) */
+export function sizeMatrix(
+  lot: Pick<Lot, 'cs' | 'sizeTargets'>,
+): { size: Size; target: number; rows: StageRow[] }[] {
+  return lotSizes(lot).map((size) => ({
+    size,
+    target: lot.sizeTargets?.[size] ?? 0,
+    rows: sizeStageRows(lot, size),
+  }));
+}
+
+/**
+ * Size-wise counters ka jod pure lot ke counters se milta hai ya nahi.
+ * (Purani entries jinme size nahi thi, unki wajah se fark ho sakta hai --
+ *  isliye ye sirf dikhane/jaanch ke liye hai, rok ke liye nahi.)
+ */
+export function sizeCountersTotal(cs: SizeMap<LotCounters> | undefined): LotCounters {
+  const out = emptyCounters();
+  if (!cs) return out;
+  for (const s of SIZES) {
+    const c = cs[s];
+    if (!c) continue;
+    for (const st of STAGES) out[st] += c[st] ?? 0;
+  }
+  return out;
+}
+
+/** Jitne piece bina size wali entry se aaye (purana data) */
+export function untaggedPieces(lot: Pick<Lot, 'c' | 'cs'>, stage: Stage): number {
+  return Math.max(0, (lot.c?.[stage] ?? 0) - (sizeCountersTotal(lot.cs)[stage] ?? 0));
 }

@@ -10,7 +10,7 @@ import { entriesByRange } from '../data/work';
 import { LIMITS } from '../data/core';
 import { amountForEntry, rateForEntry } from '../domain/earnings';
 import { findMissingRates } from '../domain/rateCheck';
-import { STAGES, type Stage, type WorkEntry } from '../domain/types';
+import { SIZES, STAGES, type Size, type Stage, type WorkEntry } from '../domain/types';
 import { useT } from '../i18n';
 import { roleLabel, stageLabel } from '../i18n/labels';
 import { errKey } from '../lib/errors';
@@ -31,6 +31,7 @@ export function ReportScreen() {
   const [designId, setDesignId] = useState('');
   const [lotId, setLotId] = useState('');
   const [stage, setStage] = useState<Stage | ''>('');
+  const [size, setSize] = useState<Size | ''>('');
   const [rows, setRows] = useState<WorkEntry[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -56,16 +57,21 @@ export function ReportScreen() {
           (!staffId || e.staffId === staffId) &&
           (!designId || e.designId === designId) &&
           (!lotId || e.lotId === lotId) &&
-          (!stage || e.stage === stage),
+          (!stage || e.stage === stage) &&
+          (!size || e.size === size),
       ),
-    [rows, staffId, designId, lotId, stage],
+    [rows, staffId, designId, lotId, stage, size],
   );
 
   /** Summary: aadmi -> kaam -> design */
   const summary = useMemo(() => {
-    const map = new Map<string, { staffId: string | null; stage: Stage; designCode: string; pieces: number; amount: number }>();
+    const map = new Map<string, {
+      staffId: string | null; stage: Stage; designCode: string;
+      size: string; pieces: number; amount: number;
+    }>();
     for (const e of filtered) {
-      const key = `${e.staffId ?? '-'}|${e.stage}|${e.designId}`;
+      // Size bhi grouping mein hai, taki pata chale "kaun si size kisne sili"
+      const key = `${e.staffId ?? '-'}|${e.stage}|${e.designId}|${e.size ?? '-'}`;
       const prev = map.get(key);
       const amt = isAdmin ? amountForEntry(e, rates) : 0;
       if (prev) {
@@ -74,7 +80,7 @@ export function ReportScreen() {
       } else {
         map.set(key, {
           staffId: e.staffId, stage: e.stage, designCode: e.designCode,
-          pieces: e.pieces, amount: amt,
+          size: e.size ?? '-', pieces: e.pieces, amount: amt,
         });
       }
     }
@@ -109,6 +115,7 @@ export function ReportScreen() {
         Stage: stageLabel(t, e.stage),
         Lot: e.lotNo,
         Design: e.designCode,
+        Size: e.size ?? '',
         Person: e.staffId ? staffById[e.staffId]?.name ?? '' : '-',
         Pieces: e.pieces,
       };
@@ -140,6 +147,7 @@ export function ReportScreen() {
               Person: s.staffId ? staffById[s.staffId]?.name ?? '' : '-',
               Stage: stageLabel(t, s.stage),
               Design: s.designCode,
+              Size: s.size,
               Pieces: s.pieces,
             };
             if (isAdmin) r.Amount = s.amount;
@@ -217,6 +225,20 @@ export function ReportScreen() {
             ]}
           />
         </Field>
+        <Field label={t('size.title')}>
+          <Picker
+            value={size}
+            onChange={(v) => setSize(v as Size | '')}
+            placeholder={t('common.all')}
+            title={t('size.title')}
+            options={[
+              { v: '', label: t('common.all') },
+              ...SIZES.map((sz) => ({
+                v: sz, label: sz === 'Free' ? t('size.freeLong') : sz,
+              })),
+            ]}
+          />
+        </Field>
         <Field label={t('report.stage')}>
           <Picker
             value={stage}
@@ -262,6 +284,7 @@ export function ReportScreen() {
                   <th>{t('common.person')}</th>
                   <th>{t('report.stage')}</th>
                   <th>{t('report.design')}</th>
+                  <th>{t('size.title')}</th>
                   <th className="n">{t('common.pieces')}</th>
                   {isAdmin ? <th className="n">{t('common.amount')}</th> : null}
                 </tr>
@@ -272,6 +295,7 @@ export function ReportScreen() {
                     <td>{s.staffId ? staffById[s.staffId]?.name ?? '' : '-'}</td>
                     <td>{stageLabel(t, s.stage)}</td>
                     <td>{s.designCode}</td>
+                    <td>{s.size}</td>
                     <td className="n">{num(s.pieces)}</td>
                     {isAdmin ? <td className="n"><Money v={s.amount} /></td> : null}
                   </tr>
@@ -289,6 +313,7 @@ export function ReportScreen() {
                   <th>{t('report.stage')}</th>
                   <th>{t('report.lot')}</th>
                   <th>{t('report.design')}</th>
+                  <th>{t('size.title')}</th>
                   <th>{t('common.person')}</th>
                   <th className="n">{t('common.pieces')}</th>
                   {isAdmin ? <th className="n">{t('common.amount')}</th> : null}
@@ -301,6 +326,7 @@ export function ReportScreen() {
                     <td>{stageLabel(t, e.stage)}</td>
                     <td>{e.lotNo}</td>
                     <td>{e.designCode}</td>
+                    <td>{e.size ?? '-'}</td>
                     <td>{e.staffId ? staffById[e.staffId]?.name ?? '' : '-'}</td>
                     <td className="n">{num(e.pieces)}</td>
                     {isAdmin ? <td className="n"><Money v={amountForEntry(e, rates)} /></td> : null}

@@ -7,7 +7,8 @@ import { useAppData } from '../data/AppData';
 import { DesignForm } from './DesignScreen';
 import { useAuth } from '../auth/AuthProvider';
 import { lotNoTaken, saveLot } from '../data/work';
-import { CATEGORIES, type Category } from '../domain/types';
+import { CATEGORIES, SIZES, type Category, type Size, type SizeMap } from '../domain/types';
+import { sizeTargetTotal } from '../domain/chain';
 import { useT } from '../i18n';
 import { catLabel } from '../i18n/labels';
 import { errKey } from '../lib/errors';
@@ -34,6 +35,8 @@ export function LotFormScreen() {
   const [target, setTarget] = useState('');
   const [received, setReceived] = useState(todayIST());
   const [notes, setNotes] = useState('');
+  /* Size-wise target: { S: '30', M: '50' ... } */
+  const [sizeT, setSizeT] = useState<Record<string, string>>({});
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /* Lot banate-banate hi naya design jod sakein, bhara hua form na ude */
@@ -49,6 +52,12 @@ export function LotFormScreen() {
     setTarget(String(editing.targetPieces ?? ''));
     setReceived(editing.receivedDate);
     setNotes(editing.notes ?? '');
+    const st: Record<string, string> = {};
+    for (const sz of SIZES) {
+      const v = editing.sizeTargets?.[sz];
+      if (v) st[sz] = String(v);
+    }
+    setSizeT(st);
   }, [editing]);
 
   const designOptions = useMemo(
@@ -72,11 +81,25 @@ export function LotFormScreen() {
 
   const selDesign = designs.find((d) => d.id === designId) ?? null;
 
+  /** Size-wise target ko number mein badlo (sirf 0 se bade) */
+  const sizeTargets = useMemo<SizeMap<number>>(() => {
+    const out: SizeMap<number> = {};
+    for (const sz of SIZES) {
+      const n = Number(sizeT[sz] ?? '');
+      if (Number.isFinite(n) && n > 0) out[sz] = Math.round(n);
+    }
+    return out;
+  }, [sizeT]);
+
+  const sizeSum = sizeTargetTotal(sizeTargets);
+  /* Size bhar di to kul target wahi hai (do jagah number rakhne se galti hoti hai) */
+  const effectiveTarget = sizeSum > 0 ? sizeSum : Number(target) || 0;
+
   const submit = async () => {
     setErr(null);
     if (!lotNo.trim()) return setErr(t('lot.needLotNo'));
     if (!designId) return setErr(t('lot.needDesign'));
-    const tp = Number(target);
+    const tp = effectiveTarget;
     if (!Number.isInteger(tp) || tp <= 0) return setErr(t('err.positiveNumber'));
     if (isFuture(received)) return setErr(t('err.noFutureDate'));
 
@@ -94,6 +117,7 @@ export function LotFormScreen() {
         embVendor,
         fabricMeters: Number(fabric) || 0,
         targetPieces: tp,
+        sizeTargets,
         receivedDate: received,
         notes,
         status: editing?.status ?? 'open',
@@ -195,9 +219,38 @@ export function LotFormScreen() {
           <Field label={t('lot.fabricMeters')}>
             <MoneyInput value={fabric} onChange={setFabric} placeholder="0" />
           </Field>
-          <Field label={t('lot.targetPieces')}>
-            <NumInput value={target} onChange={setTarget} placeholder="0" max={100000} />
+          <Field
+            label={t('lot.targetPieces')}
+            hint={sizeSum > 0 ? t('size.total') : undefined}
+          >
+            {sizeSum > 0 ? (
+              <input className="num" value={sizeSum} readOnly />
+            ) : (
+              <NumInput value={target} onChange={setTarget} placeholder="0" max={100000} />
+            )}
           </Field>
+
+          {/* ---- Size ke hisab se target ---- */}
+          <h3>{t('size.sizeWise')}</h3>
+          <div className="hint" style={{ marginBottom: 6 }}>{t('size.hint')}</div>
+          <div className="sizegrid">
+            {SIZES.map((sz) => (
+              <div className="sizecell" key={sz}>
+                <label>{sz === 'Free' ? t('size.freeLong') : sz}</label>
+                <input
+                  inputMode="numeric"
+                  value={sizeT[sz] ?? ''}
+                  placeholder="0"
+                  onChange={(e) =>
+                    setSizeT((m) => ({
+                      ...m,
+                      [sz]: e.target.value.replace(/[^0-9]/g, '').slice(0, 6),
+                    }))
+                  }
+                />
+              </div>
+            ))}
+          </div>
           <Field label={t('lot.receivedDate')}>
             <input type="date" value={received} max={todayIST()} onChange={(e) => setReceived(e.target.value)} />
           </Field>

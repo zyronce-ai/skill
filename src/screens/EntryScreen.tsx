@@ -8,8 +8,12 @@ import { DesignThumb } from '../components/DesignThumb';
 import { useAppData } from '../data/AppData';
 import { useAuth } from '../auth/AuthProvider';
 import { addEntry, deleteEntry, entriesByDate, listLocks } from '../data/work';
-import { baseFor, checkOverLimit, stageRows } from '../domain/chain';
-import { STAGES, STAGE_ROLES, STAGE_STAFF_OPTIONAL, type Stage, type WorkEntry } from '../domain/types';
+import {
+  checkOverLimit, checkOverLimitSize, hasSizes, lotSizes, sizeStageRows, stageRows,
+} from '../domain/chain';
+import {
+  STAGES, STAGE_ROLES, STAGE_STAFF_OPTIONAL, type Size, type Stage, type WorkEntry,
+} from '../domain/types';
 import { useT } from '../i18n';
 import { roleLabel, stageLabel } from '../i18n/labels';
 import { errKey } from '../lib/errors';
@@ -29,6 +33,7 @@ export function EntryScreen() {
   const [stage, setStage] = useState<Stage>('silai');
   const [lotId, setLotId] = useState<string | null>(params.get('lot'));
   const [staffId, setStaffId] = useState<string>('');
+  const [size, setSize] = useState<Size | ''>('');
   const [pieces, setPieces] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [dayEntries, setDayEntries] = useState<WorkEntry[] | null>(null);
@@ -74,6 +79,15 @@ export function EntryScreen() {
     if (staffId && !staffOptions.some((s) => s.id === staffId)) setStaffId('');
   }, [staffOptions, staffId]);
 
+  /* Is lot mein kaun si size rakhi gayi hai */
+  const sizes = useMemo(() => (lot ? lotSizes(lot) : []), [lot]);
+  const lotHasSizes = Boolean(lot && hasSizes(lot));
+
+  // Lot badla to agar chuni hui size us lot mein nahi hai, hata do
+  useEffect(() => {
+    if (size && !sizes.includes(size as Size)) setSize('');
+  }, [sizes, size]);
+
   const statusLine = useMemo(() => {
     if (!lot) return null;
     const row = stageRows(lot.c, lot.targetPieces).find((r) => r.stage === stage)!;
@@ -84,6 +98,19 @@ export function EntryScreen() {
       pending: num(row.pending),
     });
   }, [lot, stage, t]);
+
+  /* Size chuni ho to US SIZE ka status bhi dikhao -- asli kaam ki baat */
+  const sizeStatusLine = useMemo(() => {
+    if (!lot || !size) return null;
+    const row = sizeStageRows(lot, size as Size).find((r) => r.stage === stage)!;
+    return t('size.stageStatus', {
+      stage: stageLabel(t, stage),
+      size: size === 'Free' ? t('size.freeLong') : size,
+      done: num(row.done),
+      base: num(row.base),
+      pending: num(row.pending),
+    });
+  }, [lot, size, stage, t]);
 
   const doSave = async () => {
     const n = Number(pieces);
@@ -99,6 +126,7 @@ export function EntryScreen() {
         designCode: lot!.designCode,
         staffId: staffId || null,
         staffRole: staffId ? staffById[staffId]?.role ?? null : null,
+        size: size || null,
         pieces: n,
         createdBy: appUser!.uid,
       });
@@ -120,6 +148,7 @@ export function EntryScreen() {
     if (lot.status !== 'open') return setErr(t('entry.lotClosed'));
     if (isFuture(date)) return setErr(t('entry.futureDate'));
     if (!STAGE_STAFF_OPTIONAL[stage] && !staffId) return setErr(t('entry.needStaff'));
+    if (lotHasSizes && !size) return setErr(t('size.needSize'));
     if (!Number.isInteger(n) || n <= 0) return setErr(t('entry.needPieces'));
 
     if (staffId && lockedStaff.has(staffId)) {
@@ -127,6 +156,25 @@ export function EntryScreen() {
     }
 
     // Over-limit warning: confirm ke BAAD hi save (checklist 13)
+    // Size rakhi ho to SIZE ka check pehle -- kul total theek lag sakta hai
+    // aur phir bhi ek size galat ho sakti hai.
+    if (lotHasSizes && size) {
+      const sChk = checkOverLimitSize(stage, n, lot, size as Size);
+      if (sChk.over) {
+        confirm.ask({
+          text: t('size.overLimit', {
+            size: size === 'Free' ? t('size.freeLong') : size,
+            stage: stageLabel(t, stage),
+            willBe: num(sChk.willBe),
+            base: num(sChk.base),
+          }),
+          okText: t('common.save'),
+          onOk: doSave,
+        });
+        return;
+      }
+    }
+
     const chk = checkOverLimit(stage, n, lot.c, lot.targetPieces);
     if (chk.over) {
       confirm.ask({
@@ -196,6 +244,23 @@ export function EntryScreen() {
 
         {statusLine ? <div className="banner info mt">{statusLine}</div> : null}
 
+        {lotHasSizes ? (
+          <>
+            <h3>{t('size.title')}</h3>
+            <Chips
+              value={size}
+              onChange={(v) => setSize(v as Size | '')}
+              options={sizes.map((sz) => ({
+                v: sz as Size | '',
+                label: sz === 'Free' ? t('size.freeLong') : sz,
+              }))}
+            />
+            {sizeStatusLine ? (
+              <div className="banner info mt">{sizeStatusLine}</div>
+            ) : null}
+          </>
+        ) : null}
+
         <h3>{stage === 'jama' ? t('entry.whoTook') : t('entry.whoDidIt')}</h3>
         {STAGE_ROLES[stage].length === 0 ? (
           <div className="muted">{t('entry.nobody')}</div>
@@ -260,6 +325,7 @@ export function EntryScreen() {
                 <strong>{stageLabel(t, e.stage)}</strong> &middot; {num(e.pieces)} {t('common.pcs')}
                 <div className="small muted">
                   {t('lot.no')} {e.lotNo} &middot; {e.designCode}
+                  {e.size ? ` \u00B7 ${e.size}` : ''}
                   {e.staffId ? ` \u00B7 ${staffById[e.staffId]?.name ?? ''}` : ''}
                 </div>
               </div>

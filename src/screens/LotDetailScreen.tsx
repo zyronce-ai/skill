@@ -7,8 +7,8 @@ import { Badge, Btn, Empty, Field, NumInput, Spinner, useConfirm, useToast } fro
 import { useAppData } from '../data/AppData';
 import { useAuth } from '../auth/AuthProvider';
 import { addEmb, deleteEmb, deleteEntry, embByLot, entriesByLot, listLocks, setLotStatus } from '../data/work';
-import { embPending } from '../domain/chain';
-import { STAGES, type EmbIssue, type Stage, type WorkEntry } from '../domain/types';
+import { embPending, hasSizes, sizeMatrix, untaggedPieces } from '../domain/chain';
+import { STAGES, type EmbIssue, type Lot, type Stage, type WorkEntry } from '../domain/types';
 import { useT } from '../i18n';
 import { catLabel, stageLabel } from '../i18n/labels';
 import { errKey } from '../lib/errors';
@@ -127,6 +127,8 @@ export function LotDetailScreen() {
         ) : null}
       </div>
 
+      {hasSizes(lot) ? <SizeTable lot={lot} /> : null}
+
       <div className="row" style={{ gap: 8 }}>
         <Btn onClick={() => nav(`/entry?lot=${lot.id}`)}>{t('lot.doEntry')}</Btn>
         <Btn kind="ghost" onClick={() => nav(`/lot-form/${lot.id}`)}>{t('common.edit')}</Btn>
@@ -171,6 +173,7 @@ export function LotDetailScreen() {
                 <strong>{stageLabel(t, e.stage)}</strong> &middot; {num(e.pieces)} {t('common.pcs')}
                 <div className="small muted">
                   {fmtDate(e.date)}
+                  {e.size ? ` \u00B7 ${e.size}` : ''}
                   {e.staffId ? ` \u00B7 ${staffById[e.staffId]?.name ?? ''}` : ''}
                 </div>
               </div>
@@ -188,6 +191,66 @@ export function LotDetailScreen() {
   );
 }
 
+/**
+ * Size-wise table: kaun si size kitni kati, kitni sili, kitni press hui.
+ * Yahi wo cheez hai jo register mein dekhna padta tha.
+ */
+function SizeTable({ lot }: { lot: Lot }) {
+  const t = useT();
+  const rows = sizeMatrix(lot);
+
+  return (
+    <>
+      <h2>{t('size.wise')}</h2>
+      <div className="card scrollx">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>{t('size.title')}</th>
+              <th className="n">{t('size.target')}</th>
+              {STAGES.map((st) => (
+                <th className="n" key={st}>{stageLabel(t, st)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ size, target, rows: r }) => (
+              <tr key={size}>
+                <td><strong>{size === 'Free' ? t('size.freeLong') : size}</strong></td>
+                <td className="n">{num(target)}</td>
+                {r.map((row) => (
+                  <td
+                    className="n"
+                    key={row.stage}
+                    style={{
+                      color: row.pending === 0 && row.base > 0 ? 'var(--green)' : undefined,
+                      fontWeight: row.pending === 0 && row.base > 0 ? 700 : undefined,
+                    }}
+                  >
+                    {num(row.done)}
+                    {row.pending > 0 ? (
+                      <div className="small muted">{t('maal.pending', { n: num(row.pending) })}</div>
+                    ) : null}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {STAGES.some((st) => untaggedPieces(lot, st) > 0) ? (
+              <tr>
+                <td className="muted">{t('size.untagged')}</td>
+                <td className="n">-</td>
+                {STAGES.map((st) => (
+                  <td className="n muted" key={st}>{num(untaggedPieces(lot, st))}</td>
+                ))}
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 /** Ek stage ka detail: kisne kitne (zyada se kam) + tareekh wali list */
 function StageDetail({
   stage, entries, staffName,
@@ -198,13 +261,17 @@ function StageDetail({
 }) {
   const t = useT();
 
+  /* Kisne kitne piece, aur kaun si size -- dono chahiye */
   const perPerson = useMemo(() => {
-    const m = new Map<string, number>();
+    const m = new Map<string, { pieces: number; sizes: Map<string, number> }>();
     for (const e of entries) {
       const key = e.staffId ?? '-';
-      m.set(key, (m.get(key) ?? 0) + e.pieces);
+      const cur = m.get(key) ?? { pieces: 0, sizes: new Map<string, number>() };
+      cur.pieces += e.pieces;
+      if (e.size) cur.sizes.set(e.size, (cur.sizes.get(e.size) ?? 0) + e.pieces);
+      m.set(key, cur);
     }
-    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+    return [...m.entries()].sort((a, b) => b[1].pieces - a[1].pieces);
   }, [entries]);
 
   const dateWise = useMemo(
@@ -220,10 +287,17 @@ function StageDetail({
       ) : (
         <table className="tbl">
           <tbody>
-            {perPerson.map(([sid, n]) => (
+            {perPerson.map(([sid, v]) => (
               <tr key={sid}>
-                <td>{sid === '-' ? t('entry.nobody') : staffName(sid)}</td>
-                <td className="n">{num(n)}</td>
+                <td>
+                  {sid === '-' ? t('entry.nobody') : staffName(sid)}
+                  {v.sizes.size ? (
+                    <div className="small muted">
+                      {[...v.sizes.entries()].map(([sz, n]) => `${sz} ${num(n)}`).join(', ')}
+                    </div>
+                  ) : null}
+                </td>
+                <td className="n">{num(v.pieces)}</td>
               </tr>
             ))}
           </tbody>
@@ -238,7 +312,10 @@ function StageDetail({
               {dateWise.map((e) => (
                 <tr key={e.id}>
                   <td className="nowrap">{fmtDate(e.date)}</td>
-                  <td>{e.staffId ? staffName(e.staffId) : t('entry.nobody')}</td>
+                  <td>
+                    {e.staffId ? staffName(e.staffId) : t('entry.nobody')}
+                    {e.size ? <span className="small muted"> &middot; {e.size}</span> : null}
+                  </td>
                   <td className="n">{num(e.pieces)}</td>
                 </tr>
               ))}

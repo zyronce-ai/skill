@@ -44,6 +44,22 @@ export const STAGE_STAFF_OPTIONAL: Record<Stage, boolean> = {
 export type Category = 'kurta' | 'set' | 'gown';
 export const CATEGORIES: Category[] = ['kurta', 'set', 'gown'];
 
+/**
+ * Lot ke andar size.
+ *
+ * Ek lot mein kai size hoti hain (S, M, L...). Malik ko ye pata hona
+ * chahiye ki KAUN SI SIZE kat gayi aur kaun si size karigar ne sili.
+ * Isliye har entry ke saath size bhi rakhte hain, aur lot par size-wise
+ * counter bhi.
+ *
+ * Purane lot (jinme size nahi daali) waise hi chalte rehte hain --
+ * unme size khali rehti hai.
+ */
+export type Size = 'S' | 'M' | 'L' | 'XL' | 'XXL' | 'Free';
+export const SIZES: Size[] = ['S', 'M', 'L', 'XL', 'XXL', 'Free'];
+
+export type SizeMap<T> = Partial<Record<Size, T>>;
+
 export interface AppUser {
   uid: string;
   username: string;
@@ -120,7 +136,12 @@ export interface Lot {
   category: Category;
   embVendor: string;
   fabricMeters: number;
+  /** Kul target. Size daali ho to ye sab size ka jod hota hai. */
   targetPieces: number;
+  /** Size-wise target, jaise { S: 30, M: 50, L: 40 }. Khali = size nahi rakhi. */
+  sizeTargets?: SizeMap<number>;
+  /** Size-wise counters: cs.M.silai = M size ki kitni silai hui */
+  cs?: SizeMap<LotCounters>;
   receivedDate: string;
   notes?: string;
   status: 'open' | 'closed';
@@ -141,6 +162,8 @@ export interface WorkEntry {
   designCode: string;
   staffId: string | null;
   staffRole: StaffRole | null;
+  /** Kaun si size. Purani entries mein khali ho sakti hai. */
+  size?: Size | null;
   pieces: number;
   createdBy: string;
   createdAt?: number;

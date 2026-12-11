@@ -7,7 +7,10 @@ import { Badge, Btn, Chips, Empty, Spinner } from '../components/ui';
 import { useAppData } from '../data/AppData';
 import { useAuth } from '../auth/AuthProvider';
 import { getBackupMeta } from '../data/money';
-import { bottleneck, combineCounters, embPending, isLotComplete, stageRows } from '../domain/chain';
+import {
+  bottleneck, combineCounters, embPending, hasSizes, isLotComplete,
+  lotSizes, sizeStageRows, stageRows,
+} from '../domain/chain';
 import { CATEGORIES, type Category, type Lot } from '../domain/types';
 import { useT } from '../i18n';
 import { catLabel, stageLabel } from '../i18n/labels';
@@ -190,6 +193,18 @@ export function LotCard({ lot, onOpen }: { lot: Lot; onOpen: () => void }) {
   const complete = isLotComplete(rows);
   const emb = embPending(lot.emb);
 
+  /* Jo stage atka hai, usme KAUN SI SIZE baaki hai -- ek nazar mein */
+  const sizePending = useMemo(() => {
+    if (!stuck || !hasSizes(lot)) return null;
+    const parts = lotSizes(lot)
+      .map((sz) => {
+        const row = sizeStageRows(lot, sz).find((r) => r.stage === stuck)!;
+        return row.pending > 0 ? `${sz === 'Free' ? 'Free' : sz} ${num(row.pending)}` : null;
+      })
+      .filter(Boolean);
+    return parts.length ? parts.join(' \u00B7 ') : null;
+  }, [lot, stuck]);
+
   return (
     <div
       className={`card ${complete ? 'flag-green' : 'flag-red'}`}
@@ -217,6 +232,12 @@ export function LotCard({ lot, onOpen }: { lot: Lot; onOpen: () => void }) {
         </div>
       </div>
       <ChainRows counters={lot.c} target={lot.targetPieces} />
+
+      {sizePending ? (
+        <div className="small muted" style={{ marginTop: 6 }}>
+          {stageLabel(t, stuck!)} {t('size.left')}: {sizePending}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -109,6 +109,22 @@ export const hi: Dict = {
   'stage.press': 'Press',
   'stage.jama': 'Office jama',
 
+  // ---- sizes ----
+  'size.title': 'Size',
+  'size.sizeWise': 'Size ke hisab se (marzi se)',
+  'size.hint': 'Jis size ka maal banega uska target bhar do. Kul target apne aap jud jayega.',
+  'size.total': 'Size ka jod',
+  'size.needSize': 'Size chuno',
+  'size.noSizes': 'Is lot mein size nahi rakhi gayi',
+  'size.wise': 'Size ke hisab se',
+  'size.untagged': 'Bina size',
+  'size.stageStatus': '{stage} ({size}): {done}/{base}, {pending} baaki',
+  'size.overLimit': 'Dhyan do: {size} size ki {stage} {willBe} ho jayegi, lekin {size} mein usse pehle sirf {base} hue hain. Phir bhi save karna hai?',
+  'size.addMore': 'Ye size lot mein nahi hai. Pehle lot mein jodo.',
+  'size.target': 'Target',
+  'size.left': 'Baaki',
+  'size.freeLong': 'Free size',
+
   // ---- categories ----
   'cat.kurta': 'Kurta',
   'cat.set': 'Set',

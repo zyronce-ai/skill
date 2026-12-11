@@ -64,8 +64,10 @@ service cloud.firestore {
     function entryShapeOk(d) {
       return d.keys().hasOnly([
                'date','ym','stage','lotId','lotNo','designId','designCode',
-               'staffId','staffRole','pieces','createdBy','createdAt'
+               'staffId','staffRole','size','pieces','createdBy','createdAt'
              ])
+        && (!('size' in d.keys()) || d.size == null
+            || d.size in ['S','M','L','XL','XXL','Free'])
         && d.keys().hasAll(['date','ym','stage','lotId','pieces','createdBy'])
         && posInt(d.pieces)
         && d.pieces <= 100000

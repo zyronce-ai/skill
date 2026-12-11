@@ -181,3 +181,64 @@ describe('YM apne aap date se banta hai', () => {
     expect(keys).not.toContain('amount');
   });
 });
+
+describe('Size-wise counters asli Firestore par', () => {
+  const sizeEntry = (pieces: number, size: 'S' | 'M' | 'L', stage: WorkEntry['stage'] = 'silai') => ({
+    ...newEntry(pieces, stage),
+    size,
+  });
+
+  it('size wali entry par lot ka total AUR us size ka total dono badhte hain', async () => {
+    const id = await addEntry(sizeEntry(12, 'M'));
+    const lot = await getDoc(doc(db(), 'lots', 'L1'));
+
+    expect(lot.data()!.c.silai).toBe(122); // 110 + 12
+    expect(lot.data()!.cs.M.silai).toBe(12);
+
+    const e = await getDoc(doc(db(), 'entries', id));
+    expect(e.data()!.size).toBe('M');
+  });
+
+  it('delete par dono ghatte hain', async () => {
+    const id = await addEntry(sizeEntry(12, 'M'));
+    const snap = await getDoc(doc(db(), 'entries', id));
+    await deleteEntry({ id, ...(snap.data() as object) } as WorkEntry);
+
+    const lot = await getDoc(doc(db(), 'lots', 'L1'));
+    expect(lot.data()!.c.silai).toBe(110);
+    expect(lot.data()!.cs.M.silai).toBe(0);
+  });
+
+  it('har size ka counter alag rehta hai', async () => {
+    await addEntry(sizeEntry(10, 'S'));
+    await addEntry(sizeEntry(20, 'M'));
+    await addEntry(sizeEntry(5, 'S'));
+
+    const lot = await getDoc(doc(db(), 'lots', 'L1'));
+    expect(lot.data()!.cs.S.silai).toBe(15);
+    expect(lot.data()!.cs.M.silai).toBe(20);
+    expect(lot.data()!.c.silai).toBe(110 + 35);
+  });
+
+  it('size ka apna stage alag (silai aur press mix nahi hote)', async () => {
+    await addEntry(sizeEntry(10, 'L', 'silai'));
+    await addEntry(sizeEntry(4, 'L', 'press'));
+
+    const lot = await getDoc(doc(db(), 'lots', 'L1'));
+    expect(lot.data()!.cs.L.silai).toBe(10);
+    expect(lot.data()!.cs.L.press).toBe(4);
+  });
+
+  it('bina size wali entry par size ka counter nahi banta (purana tareeka chalta hai)', async () => {
+    await addEntry(newEntry(7));
+    const lot = await getDoc(doc(db(), 'lots', 'L1'));
+    expect(lot.data()!.c.silai).toBe(117);
+    expect(lot.data()!.cs).toBeUndefined();
+  });
+
+  it('galat size (jaise "XXXL") rules se reject hoti hai', async () => {
+    await expect(
+      addEntry({ ...newEntry(5), size: 'XXXL' as never }),
+    ).rejects.toBeTruthy();
+  });
+});

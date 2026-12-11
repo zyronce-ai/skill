@@ -95,7 +95,7 @@ export async function lotNoTaken(lotNo: string, exceptId?: string): Promise<bool
   return snap.docs.some((d) => d.id !== exceptId);
 }
 
-export type LotInput = Omit<Lot, 'id' | 'lotNoLower' | 'c' | 'emb' | 'createdAt' | 'updatedAt'>;
+export type LotInput = Omit<Lot, 'id' | 'lotNoLower' | 'c' | 'cs' | 'emb' | 'createdAt' | 'updatedAt'>;
 
 export async function saveLot(id: string | null, data: LotInput) {
   const base = {
@@ -110,6 +110,7 @@ export async function saveLot(id: string | null, data: LotInput) {
     receivedDate: data.receivedDate,
     notes: data.notes?.trim() || '',
     status: data.status,
+    sizeTargets: data.sizeTargets ?? {},
   };
   if (id) {
     await updateDoc(ref(C.lots, id), { ...base, updatedAt: Date.now() });
@@ -163,6 +164,8 @@ export type EntryInput = Omit<WorkEntry, 'id' | 'ym' | 'createdAt'>;
 export async function addEntry(input: EntryInput): Promise<string> {
   const batch = writeBatch(db());
   const entryRef = doc(col(C.entries));
+  const pieces = Math.round(input.pieces);
+
   batch.set(entryRef, {
     date: input.date,
     ym: ymOf(input.date),
@@ -173,14 +176,20 @@ export async function addEntry(input: EntryInput): Promise<string> {
     designCode: input.designCode,
     staffId: input.staffId ?? null,
     staffRole: input.staffRole ?? null,
-    pieces: Math.round(input.pieces),
+    size: input.size ?? null,
+    pieces,
     createdBy: input.createdBy,
     createdAt: Date.now(),
   });
-  batch.update(ref(C.lots, input.lotId), {
-    [`c.${input.stage}`]: increment(Math.round(input.pieces)),
+
+  // Lot ka total, aur size diya ho to us SIZE ka total bhi -- usi batch mein
+  const lotUpdate: Record<string, unknown> = {
+    [`c.${input.stage}`]: increment(pieces),
     updatedAt: Date.now(),
-  });
+  };
+  if (input.size) lotUpdate[`cs.${input.size}.${input.stage}`] = increment(pieces);
+
+  batch.update(ref(C.lots, input.lotId), lotUpdate);
   await batch.commit();
   return entryRef.id;
 }
@@ -188,11 +197,16 @@ export async function addEntry(input: EntryInput): Promise<string> {
 /** Delete bhi usi batch mein counter ghatata hai (checklist 12) */
 export async function deleteEntry(entry: WorkEntry) {
   const batch = writeBatch(db());
+  const pieces = Math.round(entry.pieces);
   batch.delete(ref(C.entries, entry.id));
-  batch.update(ref(C.lots, entry.lotId), {
-    [`c.${entry.stage}`]: increment(-Math.round(entry.pieces)),
+
+  const lotUpdate: Record<string, unknown> = {
+    [`c.${entry.stage}`]: increment(-pieces),
     updatedAt: Date.now(),
-  });
+  };
+  if (entry.size) lotUpdate[`cs.${entry.size}.${entry.stage}`] = increment(-pieces);
+
+  batch.update(ref(C.lots, entry.lotId), lotUpdate);
   await batch.commit();
 }
 

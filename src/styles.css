@@ -309,3 +309,16 @@ h3 { font-size: .95rem; margin: 12px 0 6px; color: var(--ink-soft); text-transfo
 /* ---------- photo chunne ke do button ---------- */
 .photobtns { display: flex; gap: 8px; flex-wrap: wrap; }
 .photobtns .btn { flex: 1; min-width: 120px; }
+
+/* ---------- size-wise target ka grid ---------- */
+.sizegrid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+}
+.sizecell { display: flex; flex-direction: column; gap: 3px; }
+.sizecell label { font-size: .78rem; font-weight: 800; color: var(--ink-soft); text-align: center; }
+.sizecell input {
+  min-height: 46px; padding: 6px 8px; text-align: center;
+  border: 2px solid var(--line); border-radius: 10px; background: #fff;
+  font-size: 1.15rem; font-weight: 800;
+}
+.sizecell input:focus { outline: none; border-color: var(--teal); }
