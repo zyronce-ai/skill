@@ -1,0 +1,206 @@
+name: APK banao
+
+# APK banti hai aur GitHub Release par chipak jati hai, jahan se aap
+# phone mein seedha download kar sakte ho.
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Signed APK + GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: npm ci
+
+      # ---------------- Pehle TEST. Fail hua to APK nahi banegi ----------------
+      - name: TypeScript check
+        run: npx tsc -b
+
+      - name: Hisab ke test
+        run: npx vitest run tests/calc
+
+      - name: Security rules ke test
+        run: npx firebase emulators:exec --only firestore --project karkhana-test "npx vitest run tests/rules"
+
+      # ---------------- Version apne aap badhta hai ----------------
+      - name: Version bump
+        id: ver
+        run: node scripts/bump-version.mjs
+
+      # ---------------- Firebase setting secrets se ----------------
+      - name: Firebase config likho
+        run: |
+          {
+            echo "VITE_FB_API_KEY=${{ secrets.VITE_FB_API_KEY }}"
+            echo "VITE_FB_AUTH_DOMAIN=${{ secrets.VITE_FB_AUTH_DOMAIN }}"
+            echo "VITE_FB_PROJECT_ID=${{ secrets.VITE_FB_PROJECT_ID }}"
+            echo "VITE_FB_APP_ID=${{ secrets.VITE_FB_APP_ID }}"
+            echo "VITE_FB_MESSAGING_SENDER_ID=${{ secrets.VITE_FB_MESSAGING_SENDER_ID }}"
+            echo "VITE_APP_VERSION=${{ steps.ver.outputs.version_name }}"
+          } > .env.production
+          if [ -z "${{ secrets.VITE_FB_PROJECT_ID }}" ]; then
+            echo "::warning::Firebase ke secrets nahi mile. APK banegi par login nahi chalega. README ka step 3 dekho."
+          fi
+
+      - name: Web build
+        run: npx vite build
+
+      - name: Capacitor sync
+        run: npx cap sync android
+
+      # ---------------- Keystore secrets se (repo mein kabhi nahi) ----------------
+      - name: Keystore nikalo
+        id: ks
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_KEYSTORE_B64 secret nahi mila. Sirf TEST (debug) APK banegi."
+          fi
+
+      - name: Signed release APK
+        if: steps.ks.outputs.has_keystore == 'true'
+        env:
+          APP_VERSION_CODE: ${{ steps.ver.outputs.version_code }}
+          APP_VERSION_NAME: ${{ steps.ver.outputs.version_name }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          cd android && ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk \
+             "$RUNNER_TEMP/karkhana-hisab-v${{ steps.ver.outputs.version_name }}.apk"
+
+      - name: TEST (debug) APK -- jab tak keystore secret nahi hai
+        if: steps.ks.outputs.has_keystore != 'true'
+        env:
+          APP_VERSION_CODE: ${{ steps.ver.outputs.version_code }}
+          APP_VERSION_NAME: ${{ steps.ver.outputs.version_name }}
+        run: |
+          cd android && ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk \
+             "$RUNNER_TEMP/karkhana-hisab-TEST-v${{ steps.ver.outputs.version_name }}.apk"
+
+      - name: APK ki jaanch (signature + versionCode)
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=$(ls "$RUNNER_TEMP"/karkhana-hisab-*.apk)
+          "$BT/aapt2" dump badging "$APK" | head -1
+          "$BT/apksigner" verify --print-certs "$APK" | head -5
+
+      # ---------------- GitHub Release + APK ----------------
+      - name: Release banao aur APK chipkao
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ steps.ks.outputs.has_keystore }}
+          VNAME: ${{ steps.ver.outputs.version_name }}
+          VCODE: ${{ steps.ver.outputs.version_code }}
+        run: |
+          APK=$(ls "$RUNNER_TEMP"/karkhana-hisab-*.apk)
+          TAG="v$VNAME"
+          if [ "$SIGNED" = "true" ]; then
+            TITLE="Karkhana Hisab $TAG"
+            NOTE="APK phone mein download karo aur install karo. Ye purani APK ke UPAR update ho jayegi, login aur data waise hi rahega.\n\nversionCode: $VCODE"
+            PRE=false
+          else
+            TITLE="Karkhana Hisab $TAG (TEST APK)"
+            NOTE="DHYAN DO: ye TEST APK hai, aapke keystore se sign nahi hui (GitHub Secrets abhi khaali hain).\n\n- Chalakar dekh sakte ho.\n- Asli signed APK aane par pehle ISKO UNINSTALL karna padega.\n- README ka step 4 karne ke baad agli build asli signed APK degi.\n\nversionCode: $VCODE"
+            PRE=true
+          fi
+
+          # Agar wahi tag pehle se hai to purana release hata do
+          OLD=$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq .id 2>/dev/null || true)
+          if [ -n "$OLD" ]; then
+            gh api -X DELETE "repos/${{ github.repository }}/releases/$OLD" || true
+          fi
+
+          REL=$(gh api "repos/${{ github.repository }}/releases" \
+            -f tag_name="$TAG" \
+            -f target_commitish="${{ github.sha }}" \
+            -f name="$TITLE" \
+            -f body="$(printf "$NOTE")" \
+            -F prerelease=$PRE \
+            --jq '.id')
+
+          curl -sS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @"$APK" \
+            "https://uploads.github.com/repos/${{ github.repository }}/releases/$REL/assets?name=$(basename "$APK")" \
+            -o /dev/null -w "APK upload HTTP %{http_code}\n"
+
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: APK ko build artifact mein bhi rakho
+        uses: actions/upload-artifact@v4
+        with:
+          name: karkhana-hisab-apk
+          path: ${{ runner.temp }}/karkhana-hisab-*.apk
+          if-no-files-found: error
+
+  # ---------------- Browser wala version (optional, free) ----------------
+  hosting:
+    name: Firebase Hosting deploy
+    runs-on: ubuntu-latest
+    needs: apk
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+
+      - name: Secret hai ya nahi
+        id: chk
+        run: |
+          if [ -n "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::FIREBASE_SERVICE_ACCOUNT secret nahi hai, Hosting deploy skip kar diya."
+          fi
+
+      - name: Build
+        if: steps.chk.outputs.ok == 'true'
+        run: |
+          {
+            echo "VITE_FB_API_KEY=${{ secrets.VITE_FB_API_KEY }}"
+            echo "VITE_FB_AUTH_DOMAIN=${{ secrets.VITE_FB_AUTH_DOMAIN }}"
+            echo "VITE_FB_PROJECT_ID=${{ secrets.VITE_FB_PROJECT_ID }}"
+            echo "VITE_FB_APP_ID=${{ secrets.VITE_FB_APP_ID }}"
+            echo "VITE_FB_MESSAGING_SENDER_ID=${{ secrets.VITE_FB_MESSAGING_SENDER_ID }}"
+            echo "VITE_APP_VERSION=1.0.${{ github.run_number }}"
+          } > .env.production
+          npx vite build
+
+      - name: Hosting + rules deploy
+        if: steps.chk.outputs.ok == 'true'
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: |
+          printf '%s' '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "$RUNNER_TEMP/sa.json"
+          npx firebase deploy --only hosting,firestore:rules,firestore:indexes \
+            --project "${{ secrets.VITE_FB_PROJECT_ID }}" --non-interactive
