@@ -1,0 +1,276 @@
+rules_version = '2';
+
+// ===========================================================================
+//  KARKHANA HISAB - Firestore Security Rules
+//  Ye asli deewar hai. App mein button chhupane se security nahi aati,
+//  isliye paisa wala data ALAG collections mein hai aur yahan band hai.
+//
+//  Niyam:
+//   - users/{uid} doc nahi hai  -> KUCH BHI nahi (khud se sign-up bekaar)
+//   - disabled: true            -> turant access khatam
+//   - supervisor                -> sirf kaam ka data (piece, lot, hazri)
+//   - admin                     -> sab kuch
+//   - Paid mahina (locks/)      -> entry, hazri, kharchi lock (admin ke liye bhi)
+// ===========================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------- helper functions ----------------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function hasUserDoc() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function udata() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function enabled() {
+      return hasUserDoc() && udata().disabled != true;
+    }
+
+    function isAdmin() {
+      return enabled() && udata().role == 'admin';
+    }
+
+    function isSupervisor() {
+      return enabled() && udata().role == 'supervisor';
+    }
+
+    // Jo log data entry kar sakte hain (admin + supervisor)
+    function isStaffUser() {
+      return isAdmin() || isSupervisor();
+    }
+
+    // Us aadmi ka us mahine ka hisab Paid ho gaya?
+    function isLocked(staffId, ym) {
+      return exists(/databases/$(database)/documents/locks/$(staffId + '_' + ym));
+    }
+
+    // Entry ka staff null ho (cutting / office jama) to lock nahi lagta
+    function entryUnlocked(d) {
+      return !('staffId' in d.keys()) || d.staffId == null || !isLocked(d.staffId, d.ym);
+    }
+
+    function lotIsOpen(lotId) {
+      return exists(/databases/$(database)/documents/lots/$(lotId))
+        && get(/databases/$(database)/documents/lots/$(lotId)).data.status == 'open';
+    }
+
+    function isDateStr(v) {
+      return v is string && v.size() == 10;
+    }
+
+    // Aage ki date mana. IST aur UTC ke 5:30 fark ke liye 1 din ki chhoot.
+    // App khud India time se sakht check karti hai.
+    function notFuture(d) {
+      return timestamp.date(int(d[0:4]), int(d[5:7]), int(d[8:10]))
+        <= request.time + duration.value(1, 'd');
+    }
+
+    function posInt(v) {
+      return v is int && v > 0;
+    }
+
+    function nonNegNum(v) {
+      return v is number && v >= 0;
+    }
+
+    // Lot ke counters: koi bhi minus mein nahi ja sakta.
+    // .get(key, default) use kiya hai taki purane lot (jisme field na ho) par error na aaye.
+    function countersNonNeg(c) {
+      return nonNegNum(c.get('cutting', 0)) && nonNegNum(c.get('silai', 0))
+        && nonNegNum(c.get('dhaga', 0)) && nonNegNum(c.get('press', 0))
+        && nonNegNum(c.get('jama', 0));
+    }
+
+    // Lot bilkul khaali hai (ek bhi piece ki entry nahi aayi)?
+    function countersEmpty(c) {
+      return c.get('cutting', 0) == 0 && c.get('silai', 0) == 0
+        && c.get('dhaga', 0) == 0 && c.get('press', 0) == 0
+        && c.get('jama', 0) == 0;
+    }
+
+    // ---------------- users: role yahin se milta hai ----------------
+    // Likhna SIRF admin. Isliye khud account bana lene se koi role nahi milta.
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---------------- logins/{username} -> internal email alias ----------------
+    // Login se PEHLE padhna padta hai (us waqt koi logged in nahi hota),
+    // isliye ek doc ka `get` khula hai. Isme SIRF email alias + uid hai:
+    // na password, na role, na naam. Puri list sirf admin dekh sakta hai.
+    match /logins/{username} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---------------- staff: naam/role supervisor bhi dekh sakta hai ----------------
+    // Salary YAHAN NAHI hai (wo staffSalaries mein, admin-only).
+    match /staff/{staffId} {
+      allow read: if isStaffUser();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name','phone','role','active','joinedDate','createdAt','updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.role in ['karigar','dhaga','press','master','helper']
+        && request.resource.data.active is bool;
+      // Staff kabhi delete nahi hote, sirf inactive hote hain.
+      allow delete: if false;
+    }
+
+    // ---------------- PAISA: sirf admin (checklist 1) ----------------
+    match /staffSalaries/{staffId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /designRates/{designId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /globalRates/{rateId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /kharchi/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['staffId','date','ym','amount','note','createdBy','createdAt'])
+        && nonNegNum(request.resource.data.amount)
+        && isDateStr(request.resource.data.date)
+        && request.resource.data.ym == request.resource.data.date[0:7]
+        && !isLocked(request.resource.data.staffId, request.resource.data.ym);
+      allow update: if isAdmin();
+      // Paid mahine ki kharchi delete nahi ho sakti
+      allow delete: if isAdmin() && !isLocked(resource.data.staffId, resource.data.ym);
+    }
+
+    match /advances/{id} {
+      // NOTE: "jo advance paid mahine mein kat gaya usko delete na kare" wala
+      // check app mein hai (payments snapshot dekh ke), kyunki rules mein
+      // poore payments ka jod nahi nikal sakte.
+      allow read, write: if isAdmin();
+    }
+
+    match /payments/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    match /meta/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    // ---------------- locks: paisa nahi hai, sirf "paid ho gaya" flag ----------------
+    // Supervisor ko read karne dete hain taki app saaf message dikha sake.
+    match /locks/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ---------------- designs: rate ALAG hai, isliye supervisor padh sakta hai ----------------
+    match /designs/{designId} {
+      allow read: if isStaffUser();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['category','code','codeLower','name','active','hasPhoto','createdAt','updatedAt'])
+        && request.resource.data.category in ['kurta','set','gown']
+        && request.resource.data.code is string
+        && request.resource.data.code.size() > 0;
+      allow delete: if isAdmin();
+    }
+
+    match /designPhotos/{designId} {
+      allow read: if isStaffUser();
+      allow write: if isAdmin();
+    }
+
+    // ---------------- lots ----------------
+    match /lots/{lotId} {
+      allow read: if isStaffUser();
+
+      allow create: if isStaffUser()
+        && request.resource.data.lotNo is string
+        && request.resource.data.lotNo.size() > 0
+        && request.resource.data.designId is string
+        && posInt(request.resource.data.targetPieces)
+        && nonNegNum(request.resource.data.fabricMeters)
+        && request.resource.data.status in ['open','closed'];
+
+      // Entry aa jane ke baad lot ka design nahi badal sakta.
+      allow update: if isStaffUser()
+        && countersNonNeg(request.resource.data.get('c', {}))
+        && (
+          request.resource.data.designId == resource.data.designId
+          || countersEmpty(resource.data.get('c', {}))
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------------- work entries: rate/amount ka field likhna HI MANA hai ----------------
+    match /entries/{id} {
+      allow read: if isStaffUser();
+
+      allow create: if isStaffUser()
+        && request.resource.data.keys().hasOnly([
+             'date','ym','stage','lotId','lotNo','designId','designCode',
+             'staffId','staffRole','pieces','createdBy','createdAt'
+           ])
+        && request.resource.data.keys().hasAll(['date','ym','stage','lotId','pieces','createdBy'])
+        && posInt(request.resource.data.pieces)
+        && request.resource.data.pieces <= 100000
+        && isDateStr(request.resource.data.date)
+        && notFuture(request.resource.data.date)
+        && request.resource.data.ym == request.resource.data.date[0:7]
+        && request.resource.data.stage in ['cutting','silai','dhaga','press','jama']
+        && request.resource.data.createdBy == request.auth.uid
+        && entryUnlocked(request.resource.data)
+        && lotIsOpen(request.resource.data.lotId);
+
+      // Entry edit nahi hoti: delete karke dobara banao. (Restore ke liye admin.)
+      allow update: if isAdmin();
+
+      allow delete: if isStaffUser() && entryUnlocked(resource.data);
+    }
+
+    // ---------------- embroidery problem entries ----------------
+    match /embIssues/{id} {
+      allow read: if isStaffUser();
+      allow create: if isStaffUser()
+        && request.resource.data.kind in ['sent','returned']
+        && posInt(request.resource.data.pieces)
+        && isDateStr(request.resource.data.date)
+        && notFuture(request.resource.data.date);
+      allow update: if isAdmin();
+      allow delete: if isStaffUser();
+    }
+
+    // ---------------- hazri (attendance) ----------------
+    // doc id = {staffId}_{date} -> ek din do baar add ho hi nahi sakta
+    match /attendance/{id} {
+      allow read: if isStaffUser();
+      allow create, update: if isStaffUser()
+        && request.resource.data.keys().hasOnly(['staffId','date','ym','kind','createdBy','createdAt'])
+        && request.resource.data.kind in ['full','half']
+        && isDateStr(request.resource.data.date)
+        && notFuture(request.resource.data.date)
+        && request.resource.data.ym == request.resource.data.date[0:7]
+        && id == request.resource.data.staffId + '_' + request.resource.data.date
+        && !isLocked(request.resource.data.staffId, request.resource.data.ym);
+      allow delete: if isStaffUser() && !isLocked(resource.data.staffId, resource.data.ym);
+    }
+
+    // ---------------- jo bhi chhoot gaya: BAND ----------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Karkhana Hisab ka icon: safed register (hisab ki kitaab) + silai ki sui.
+     Pura vector hai, isliye har screen size par saaf dikhta hai. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- register / kitaab -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,24 h40 a7,7 0 0 1 7,7 v46 a7,7 0 0 1 -7,7 h-40 a7,7 0 0 1 -7,-7 v-46 a7,7 0 0 1 7,-7 z" />
+
+    <!-- kitaab ki spine -->
+    <path
+        android:fillColor="#0B5A54"
+        android:pathData="M32,24 h6 v60 h-6 a7,7 0 0 1 -7,-7 v-46 a7,7 0 0 1 7,-7 z" />
+
+    <!-- hisab ki lines -->
+    <path
+        android:fillColor="#0F766E"
+        android:pathData="M45,38 h26 v5 h-26 z M45,50 h26 v5 h-26 z M45,62 h17 v5 h-17 z" />
+
+    <!-- silai ki sui (needle) -->
+    <path
+        android:fillColor="#FFD166"
+        android:pathData="M62,74 l16,-16 l4,4 l-16,16 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M60,76 l4,4 l-6,2 z" />
+</vector>

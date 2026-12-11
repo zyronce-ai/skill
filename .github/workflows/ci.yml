@@ -1,0 +1,41 @@
+name: Tests
+
+# Har push aur har pull request par: hisab ke test + security rules ke test.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Hisab aur security ke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # Firestore emulator Java par chalta hai
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: npm ci
+
+      - name: TypeScript check (Hindi/English dono dictionary yahin check hoti hain)
+        run: npx tsc -b
+
+      - name: Hisab ke test (checklist 5-9, 11-15)
+        run: npx vitest run tests/calc
+
+      - name: Security rules ke test (checklist 1-4, 10)
+        run: npx firebase emulators:exec --only firestore --project karkhana-test "npx vitest run tests/rules"
+
+      - name: Web build
+        run: npx vite build
