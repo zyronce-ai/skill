@@ -57,6 +57,24 @@ service cloud.firestore {
       return !('staffId' in d.keys()) || d.staffId == null || !isLocked(d.staffId, d.ym);
     }
 
+    /**
+     * Entry ka dhaancha. Yahi deewar rate/amount ko rokti hai:
+     * sirf ye field allowed hain, aur bas.
+     */
+    function entryShapeOk(d) {
+      return d.keys().hasOnly([
+               'date','ym','stage','lotId','lotNo','designId','designCode',
+               'staffId','staffRole','pieces','createdBy','createdAt'
+             ])
+        && d.keys().hasAll(['date','ym','stage','lotId','pieces','createdBy'])
+        && posInt(d.pieces)
+        && d.pieces <= 100000
+        && isDateStr(d.date)
+        && notFuture(d.date)
+        && d.ym == d.date[0:7]
+        && d.stage in ['cutting','silai','dhaga','press','jama'];
+    }
+
     function lotIsOpen(lotId) {
       return exists(/databases/$(database)/documents/lots/$(lotId))
         && get(/databases/$(database)/documents/lots/$(lotId)).data.status == 'open';
@@ -219,24 +237,25 @@ service cloud.firestore {
     match /entries/{id} {
       allow read: if isStaffUser();
 
-      allow create: if isStaffUser()
-        && request.resource.data.keys().hasOnly([
-             'date','ym','stage','lotId','lotNo','designId','designCode',
-             'staffId','staffRole','pieces','createdBy','createdAt'
-           ])
-        && request.resource.data.keys().hasAll(['date','ym','stage','lotId','pieces','createdBy'])
-        && posInt(request.resource.data.pieces)
-        && request.resource.data.pieces <= 100000
-        && isDateStr(request.resource.data.date)
-        && notFuture(request.resource.data.date)
-        && request.resource.data.ym == request.resource.data.date[0:7]
-        && request.resource.data.stage in ['cutting','silai','dhaga','press','jama']
-        && request.resource.data.createdBy == request.auth.uid
+      // Roz ki entry: supervisor/admin, sakht check ke saath.
+      // Admin ke liye `createdBy` aur `lot open` wali shart nahi lagti,
+      // kyunki BACKUP RESTORE mein purani entry doosre aadmi ki banayi hui
+      // hoti hai aur uska lot ab band ho sakta hai.
+      // LEKIN paid mahine ka lock admin par BHI lagta hai (snapshot bachane
+      // ke liye) -- restore se pehle locks hatte hain, aakhir mein wapas aate hain.
+      allow create: if entryShapeOk(request.resource.data)
         && entryUnlocked(request.resource.data)
-        && lotIsOpen(request.resource.data.lotId);
+        && (
+          isAdmin()
+          || (
+            isSupervisor()
+            && request.resource.data.createdBy == request.auth.uid
+            && lotIsOpen(request.resource.data.lotId)
+          )
+        );
 
       // Entry edit nahi hoti: delete karke dobara banao. (Restore ke liye admin.)
-      allow update: if isAdmin();
+      allow update: if isAdmin() && entryShapeOk(request.resource.data);
 
       allow delete: if isStaffUser() && entryUnlocked(resource.data);
     }

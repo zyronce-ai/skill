@@ -244,6 +244,10 @@ Free plan mein Google apne aap backup nahi rakhta, isliye haath se lena zaruri h
 3. Pakka karne ke liye bade akshar mein **RESTORE** likho → **Restore** dabao.
 4. Jis record ki id same hai wo backup wali value se badal jayega. Jo record sirf cloud mein hai aur backup mein nahi, wo waise hi rahega.
 
+> **NAYE (khaali) Firebase project mein restore kar rahe ho to pehle "Pehla malik (admin) account banao" wala step karna ZARURI hai.**
+> Wajah: naye project mein aapka `users` doc hota hi nahi, aur uske bina rules aapko bhi kuch likhne nahi dete. Pehle admin account bana lo, phir login karke Restore chalao.
+> Usi purane project mein restore kar rahe ho to ye dikkat nahi, seedha chal jayega.
+
 **Phone kho gaya to?**
 **Kuch nahi jata.** Data phone mein nahi, Google Firebase mein rehta hai. Naya phone lo, APK daalo, usi username-password se login karo — sab wahi mil jayega.
 
