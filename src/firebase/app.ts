@@ -39,6 +39,15 @@ export function auth(): Auth {
   return _auth;
 }
 
+/**
+ * SIRF TEST ke liye: Firestore instance badal do, taki asli
+ * addEntry/deleteEntry wagairah emulator par chalaye ja sakein.
+ * App ke code mein ye kahin call nahi hota.
+ */
+export function __setDbForTests(f: Firestore | null): void {
+  _db = f;
+}
+
 export { isConfigured };
 
 /**
